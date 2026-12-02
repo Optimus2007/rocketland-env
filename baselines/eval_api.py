@@ -26,7 +26,7 @@ from rocketland.config import EVAL_SEEDS, TIERS, TierConfig
 from rocketland.episode import EpisodeResult, run_episode
 from rocketland.logging_utils import EpisodeLogger, episode_path
 from rocketland.stats import summarise
-from rocketland.text_interface import LLMPolicy, Messages
+from rocketland.text_interface import LLMPolicy, Messages, Reply
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE_DIR = ROOT / "runs" / "api_cache"
@@ -113,9 +113,11 @@ class ChatClient:
         if path.exists():
             data = json.loads(path.read_text())
             self.usage.add(data.get("prompt_tokens", 0), data.get("completion_tokens", 0), True)
-            return data["text"]
+            return Reply(data["text"], data.get("reasoning"))
 
         delay = 2.0
+        garbled = 0
+        resp = None
         for attempt in range(self.max_retries + 1):
             self.limiter.wait()
             try:
@@ -128,6 +130,15 @@ class ChatClient:
                 )
                 break
             except Exception as e:  # rate limits, timeouts, 5xx
+                failed = _failed_generation(e)
+                if failed is not None:
+                    # The provider couldn't parse the model's own output (seen with gpt-oss
+                    # on Groq). That's on the model, so after a few tries we keep the raw
+                    # text and let our parser score it as a format error.
+                    garbled += 1
+                    if garbled >= 3:
+                        return self._store(path, failed, 0, 0, "provider_parse_error")
+                    continue
                 status = getattr(e, "status_code", None)
                 if status is not None and 400 <= status < 500 and status not in (408, 409, 429):
                     raise
@@ -138,24 +149,51 @@ class ChatClient:
                 time.sleep(delay)
                 delay = min(delay * 2, 60.0)
 
+        assert resp is not None
         choice = resp.choices[0]
         text = choice.message.content or ""
+        msg = choice.message
+        reasoning = getattr(msg, "reasoning", None) or getattr(msg, "reasoning_content", None)
+        if reasoning is None and getattr(msg, "model_extra", None):
+            reasoning = msg.model_extra.get("reasoning") or msg.model_extra.get("reasoning_content")
         pt = resp.usage.prompt_tokens if resp.usage else 0
         ct = resp.usage.completion_tokens if resp.usage else 0
+        return self._store(path, text, pt, ct, choice.finish_reason, reasoning)
+
+    def _store(
+        self,
+        path: Path,
+        text: str,
+        pt: int,
+        ct: int,
+        finish_reason: str | None,
+        reasoning: str | None = None,
+    ) -> Reply:
         self.usage.add(pt, ct, False)
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(
-            json.dumps(
-                {
-                    "text": text,
-                    "prompt_tokens": pt,
-                    "completion_tokens": ct,
-                    "finish_reason": choice.finish_reason,
-                    "model": self.model,
-                }
-            )
-        )
-        return text
+        record = {
+            "text": text,
+            "prompt_tokens": pt,
+            "completion_tokens": ct,
+            "finish_reason": finish_reason,
+            "model": self.model,
+            "reasoning": reasoning,
+        }
+        path.write_text(json.dumps(record))
+        return Reply(text, reasoning)
+
+
+def _failed_generation(e: Exception) -> str | None:
+    """The raw model text if the provider rejected it as unparseable, else None."""
+    if getattr(e, "status_code", None) != 400:
+        return None
+    body = getattr(e, "body", None)
+    err = body.get("error", body) if isinstance(body, dict) else None
+    if isinstance(err, dict) and "failed_generation" in err:
+        return str(err.get("failed_generation") or "")
+    if "failed_generation" in str(e) or "Parsing failed" in str(e):
+        return ""
+    return None
 
 
 def strip_thinking(text: str) -> str:
@@ -169,7 +207,11 @@ def run_one(client: ChatClient, tier: TierConfig, seed: int, run_dir: Path, samp
     def complete(messages: Messages) -> str:
         turn_counter["n"] += 1
         salt = f"{tier.name}:{seed}:{sample}:{turn_counter['n']}"
-        return strip_thinking(client.complete(messages, salt=salt))
+        reply = client.complete(messages, salt=salt)
+        cleaned = strip_thinking(reply)
+        inline = re.findall(r"<think>(.*?)</think>", reply, flags=re.DOTALL)
+        reasoning = getattr(reply, "reasoning", None) or ("\n".join(inline).strip() or None)
+        return Reply(cleaned, reasoning)
 
     logger = EpisodeLogger(episode_path(run_dir, tier.name, seed), model=client.model)
     return run_episode(LLMPolicy(complete, tier), tier, seed, logger=logger)

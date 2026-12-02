@@ -45,6 +45,7 @@ class PolicyOutput:
     format_ok: bool = True
     observation: str | None = None  # the text the policy was shown, for the replay log
     clamped_fields: tuple[str, ...] = ()  # fields the parser had to clamp
+    reasoning: str | None = None  # separate thinking text, for models that return one
 
 
 class Policy(Protocol):

@@ -24,6 +24,21 @@ from rocketland.prompt import (
 Messages = list[dict[str, str]]
 
 
+class Reply(str):
+    """Reply text that can also carry the model's separate reasoning, if it has one.
+
+    Only the reply goes back into the conversation, like the providers do it. The
+    reasoning is kept for the replay log and the viewer.
+    """
+
+    reasoning: str | None = None
+
+    def __new__(cls, text: str, reasoning: str | None = None) -> Reply:
+        obj = super().__new__(cls, text)
+        obj.reasoning = reasoning
+        return obj
+
+
 def feedback_from(rec: TurnRecord, cfg: SimConfig) -> Feedback:
     out = rec.output
     if not out.format_ok:
@@ -75,6 +90,7 @@ class TextInterface:
             format_ok=p.format_ok,
             observation=observation,
             clamped_fields=p.clamped,
+            reasoning=getattr(reply, "reasoning", None),
         )
 
     def remember(self, rec: TurnRecord) -> None:
@@ -82,7 +98,7 @@ class TextInterface:
         self.past.append(
             PastTurn(
                 observation=out.observation or "",
-                reply=out.reply or "",
+                reply=str(out.reply or ""),
                 summary=summary_line(
                     rec.state, rec.applied_throttle, rec.applied_gimbal_deg, out.format_ok
                 ),

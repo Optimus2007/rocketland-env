@@ -64,3 +64,24 @@ def test_full_episode_through_api_path(tmp_path, monkeypatch):
 
 def test_strip_thinking():
     assert eval_api.strip_thinking("<think>long\nstuff</think>\nok {}") == "ok {}"
+
+
+class GarbledError(Exception):
+    def __init__(self):
+        super().__init__("Parsing failed")
+        self.status_code = 400
+        self.body = {
+            "error": {"message": "Parsing failed", "failed_generation": "half a thought {"}
+        }
+
+
+def test_provider_parse_errors_become_format_errors(tmp_path, monkeypatch):
+    c, fake, _ = make_client(tmp_path, monkeypatch)
+
+    def always_garbled(**kw):
+        fake.calls += 1
+        raise GarbledError()
+
+    fake.create = always_garbled
+    assert c.complete([{"role": "user", "content": "x"}]) == "half a thought {"
+    assert fake.calls == 3

@@ -104,6 +104,7 @@ class EpisodeLogger:
                 "t": _r(rec.t),
                 "observation": out.observation,
                 "reply": out.reply,
+                "reasoning": out.reasoning,
                 "action": {
                     "throttle": action.throttle,
                     "gimbal_deg": action.gimbal_deg,
