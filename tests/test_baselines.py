@@ -7,7 +7,7 @@ from baselines.random_policy import RandomPolicy
 from rocketland.config import EVAL_SEEDS, TIERS
 from rocketland.episode import run_episode
 
-PD_TARGETS = {"easy": 0.90, "medium": 0.70, "hard": 0.40}
+PD_TARGETS = {"short": 0.9, "easy": 0.90, "medium": 0.70, "hard": 0.40}
 
 
 def _success_rate(make_policy, tier_name: str, seeds) -> float:
