@@ -143,7 +143,10 @@
       "mean_fuel_used_kg": 70.43393343632515,
       "mean_turns": 8.666666666666666,
       "format_error_rate": 0.005128205128205128,
-      "total_clamps": 0
+      "total_clamps": 0,
+      "naive_mean_abs_alt_err_m": 2.490973643410854,
+      "naive_mean_abs_vz_err_mps": 4.219971317829457,
+      "naive_hit_rate": 0.2868217054263566
     }
   },
   "action_mode": "gimbal"

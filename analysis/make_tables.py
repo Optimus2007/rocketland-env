@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 START, END = "<!-- results:start -->", "<!-- results:end -->"
-ORDER = {"random": 0, "pd": 1, "pd_tilt": 2}
+ORDER = {"random": 0, "pd": 1, "pd_tilt": 2, "api": 3, "local": 4}
 
 
 def _label(d: dict) -> str:
@@ -55,25 +55,81 @@ def load_results() -> list[dict]:
     return out
 
 
-def build_table(results: list[dict]) -> str:
+TIER_ORDER = ["short", "easy", "medium", "hard"]
+OUTCOME_WORDS = {
+    "success": "landed",
+    "crash": "crashed",
+    "oob": "lost control",
+    "timeout": "ran out of time",
+}
+
+
+def _rows(results: list[dict], tier: str) -> list[dict]:
+    rows = [d for d in results if tier in d["tiers"]]
+    rows.sort(key=lambda d: (ORDER.get(d.get("policy", ""), 3), _label(d)))
+    return rows
+
+
+def _outcomes(s: dict) -> str:
+    n = s["n_episodes"]
+    parts = sorted(s["outcomes"].items(), key=lambda kv: -kv[1])
+    return ", ".join(f"{OUTCOME_WORDS.get(k, k)} {v}/{n}" for k, v in parts)
+
+
+def build_simple_table(results: list[dict]) -> str:
+    """The README version: what a newcomer needs, nothing more."""
     lines = []
-    tiers = ["easy", "medium", "hard"]
-    for tier in tiers:
-        rows = [d for d in results if tier in d["tiers"]]
+    for tier in TIER_ORDER:
+        rows = _rows(results, tier)
         if not rows:
             continue
-        rows.sort(key=lambda d: (ORDER.get(d.get("policy", ""), 2), _label(d)))
+        lines += [
+            f"**{tier}**",
+            "",
+            "| pilot | flights | landed % (95% CI) | what happened | predictions within tolerance "
+            '| same, for the "nothing changes" guess |',
+            "|---|---|---|---|---|---|",
+        ]
+        for d in rows:
+            s = d["tiers"][tier]
+            hit, naive = s.get("prediction_hit_rate"), s.get("naive_hit_rate")
+            lines.append(
+                "| "
+                + " | ".join(
+                    [
+                        _label(d),
+                        str(s["n_episodes"]),
+                        _ci(s["success_rate"], s["success_rate_ci95"], pct=True),
+                        _outcomes(s),
+                        "n/a" if hit is None else f"{_pct(hit)}%",
+                        "n/a" if naive is None else f"{_pct(naive)}%",
+                    ]
+                )
+                + " |"
+            )
+        lines.append("")
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def build_table(results: list[dict]) -> str:
+    """The full version, every reward component and error metric."""
+    lines = []
+    for tier in TIER_ORDER:
+        rows = _rows(results, tier)
+        if not rows:
+            continue
         lines += [
             f"**{tier}**",
             "",
             "| policy | episodes | success % (95% CI) | reward (95% CI) | landing | fuel "
-            "| prediction | calibration | mean abs alt err (m) | mean abs vz err (m/s) | ECE "
-            "| format errors % |",
-            "|---|---|---|---|---|---|---|---|---|---|---|---|",
+            "| prediction | calibration | mean abs alt err (m) | mean abs vz err (m/s) "
+            "| hit % | naive hit % | ECE | format errors % |",
+            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
         ]
         for d in rows:
             s = d["tiers"][tier]
             rc = s["reward_components"]
+            hit, naive = s.get("prediction_hit_rate"), s.get("naive_hit_rate")
             lines.append(
                 "| "
                 + " | ".join(
@@ -88,6 +144,8 @@ def build_table(results: list[dict]) -> str:
                         f"{rc['calibration']['mean']:.3f}",
                         _num(s.get("mean_abs_alt_err_m"), ".1f"),
                         _num(s.get("mean_abs_vz_err_mps"), ".2f"),
+                        "n/a" if hit is None else _pct(hit),
+                        "n/a" if naive is None else _pct(naive),
                         _num(s.get("ece_10_bins"), ".3f"),
                         _pct(s.get("format_error_rate", 0.0)),
                     ]
@@ -99,8 +157,9 @@ def build_table(results: list[dict]) -> str:
 
 
 def main() -> None:
-    table = build_table(load_results())
-    (ROOT / "results" / "results_table.md").write_text(table)
+    results = load_results()
+    (ROOT / "results" / "results_table.md").write_text(build_table(results))
+    table = build_simple_table(results)
     readme = ROOT / "README.md"
     text = readme.read_text()
     if START in text and END in text:

@@ -138,7 +138,10 @@
       "mean_fuel_used_kg": 177.3717688653059,
       "mean_turns": 30.0,
       "format_error_rate": 0.0,
-      "total_clamps": 0
+      "total_clamps": 0,
+      "naive_mean_abs_alt_err_m": 0.7990778571428577,
+      "naive_mean_abs_vz_err_mps": 1.520077857142857,
+      "naive_hit_rate": 0.8119047619047619
     }
   }
 }

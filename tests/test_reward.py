@@ -159,3 +159,17 @@ def test_soft_crash_beats_hard_crash():
     )
     assert landing_score(rc, gentle) > hard_impact
     assert landing_score(rc, gentle) == pytest.approx(0.3 * math.exp(-0.25))
+
+
+def test_naive_baseline_misses_free_fall_by_about_g():
+    """The "nothing changes" guess misses free fall by about g*dt in speed (less with drag)."""
+    from rocketland.config import EASY
+    from rocketland.episode import PolicyOutput, Prediction, run_episode
+    from rocketland.stats import summarise
+
+    def engine_off(inp):
+        return PolicyOutput(0.0, 0.0, prediction=Prediction(inp.state.z, inp.state.vz, 0.5))
+
+    s = summarise([run_episode(engine_off, EASY, 100000)])
+    assert 5.0 < s["naive_mean_abs_vz_err_mps"] <= 9.81
+    assert s["naive_hit_rate"] == 0.0

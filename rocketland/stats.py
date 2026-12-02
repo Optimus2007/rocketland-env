@@ -11,8 +11,8 @@ import math
 
 import numpy as np
 
-from rocketland.config import RewardConfig
-from rocketland.episode import EpisodeResult
+from rocketland.config import RewardConfig, SimConfig
+from rocketland.episode import EpisodeResult, TurnRecord
 from rocketland.reward import compute_reward
 
 
@@ -62,7 +62,20 @@ def _mean(xs) -> float | None:
     return float(np.mean(xs)) if len(xs) else None
 
 
-def summarise(results: list[EpisodeResult], reward_cfg: RewardConfig | None = None) -> dict:
+def naive_prediction_errors(t: TurnRecord) -> tuple[float, float]:
+    """Errors of the "nothing changes" guess: keep the current vertical speed for one more
+    interval. A world model is only worth something if it beats this. Returns
+    (alt error, vz error), predicted minus actual like the model's errors."""
+    dt = t.result_state.t - t.state.t
+    return (t.state.z + t.state.vz * dt - t.result_state.z, t.state.vz - t.result_state.vz)
+
+
+def summarise(
+    results: list[EpisodeResult],
+    reward_cfg: RewardConfig | None = None,
+    sim_cfg: SimConfig | None = None,
+) -> dict:
+    sim_cfg = sim_cfg or SimConfig()
     rewards = [compute_reward(r, reward_cfg) for r in results]
     success = [1.0 if r.success else 0.0 for r in results]
     outcomes: dict[str, int] = {}
@@ -77,10 +90,18 @@ def summarise(results: list[EpisodeResult], reward_cfg: RewardConfig | None = No
     alt_err = [abs(t.alt_err) for t in turns if t.alt_err is not None]
     vz_err = [abs(t.vz_err) for t in turns if t.vz_err is not None]
     confs, hits = [], []
+    naive_alt, naive_vz, naive_hits = [], [], []
     for t in turns:
         if t.output.format_ok and t.output.prediction is not None:
             confs.append(t.output.prediction.confidence)
             hits.append(1.0 if t.hit else 0.0)
+            # the same turns scored for a guess with no physics in it at all
+            a, v = naive_prediction_errors(t)
+            naive_alt.append(abs(a))
+            naive_vz.append(abs(v))
+            naive_hits.append(
+                1.0 if abs(a) <= sim_cfg.pred_tol_alt and abs(v) <= sim_cfg.pred_tol_vz else 0.0
+            )
     ece, bins = calibration_bins(confs, hits)
     touch = [r.touchdown.impact_speed for r in results if r.touchdown is not None]
     return {
@@ -93,6 +114,9 @@ def summarise(results: list[EpisodeResult], reward_cfg: RewardConfig | None = No
         "mean_abs_alt_err_m": _mean(alt_err),
         "mean_abs_vz_err_mps": _mean(vz_err),
         "prediction_hit_rate": _mean(hits),
+        "naive_mean_abs_alt_err_m": _mean(naive_alt),
+        "naive_mean_abs_vz_err_mps": _mean(naive_vz),
+        "naive_hit_rate": _mean(naive_hits),
         "mean_confidence": _mean(confs),
         "ece_10_bins": None if math.isnan(ece) else ece,
         "reliability_bins": bins,
