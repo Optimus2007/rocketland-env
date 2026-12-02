@@ -1,86 +1,82 @@
-# RocketLand-Env
+# RocketLand
 
-An RL environment where a language model is the flight computer for a rocket landing. Every second it reads the telemetry as text, guesses where the rocket will be one second later and how sure it is, then picks a throttle and the tilt it wants. A deterministic physics sim grades the landing, so there's no judge model to fool.
+**Can a language model land a rocket, and does it understand why it crashed?**
 
-This is a work in progress. Done so far: the simulator, scripted baselines, the text interface, the reward, and a Verifiers environment package. Training a small Qwen with GRPO and the 3D replay viewer come next.
+![Four pilots fly the same kind of rocket. The hand written controller lands. gpt-oss-120b tips over, gpt-oss-20b flies away, Gemini Flash Lite hovers until time runs out.](docs/media/hero.gif)
 
-## Setup
+RocketLand is a small physics simulator turned into a test (and a training ground) for language models. The model is the rocket's flight computer. Once a second it reads the telemetry as text and has to do three things:
+
+1. **Predict** where the rocket will be one second from now.
+2. **Say how sure it is** about that prediction.
+3. **Act**: pick a throttle and the tilt it wants.
+
+Then the simulator moves the rocket forward one second and tells the model how its prediction went. A landing counts only if the rocket touches down slowly, upright and on the pad. There's no judge model and nothing to argue with, just physics.
+
+Asking for a prediction every turn is the point. Most benchmarks only check whether the model reached its goal. Here we can also see whether it understood what was happening on the way down, which turns out to be a different skill.
+
+## What I've found so far
+
+Three models have flown it, and each one failed in its own way:
+
+* **gpt-oss-120b** (steering the engine nozzle directly) tipped the rocket over in 15 out of 15 flights, about 8 seconds in. It wasn't clueless: its predictions were within tolerance 54% of the time, nearly double what you'd get by assuming nothing changes (29%). The steering was the problem. When the rocket was already tipping over, it pushed it further 79% of the time.
+* **gpt-oss-20b** (with the easier tilt controls) stopped flipping and flew the rocket up to 2 km instead. While climbing at 14 m/s it reasoned: *"use high throttle 80, tilt 0 to reduce vertical speed"*. Its confidence did fall honestly, from 0.6 down to 0.05, as its predictions kept missing.
+* **Gemini Flash Lite** never crashed and never tipped over. It also never landed. It hovered down at 1 to 2 m/s and every flight ran out of time, about 224 m up. With 4 seconds left it wrote *"Wait, why is alt 226m? ... At this rate it will take 100 seconds"*.
+
+![Gemini Flash Lite hovers above the pad while the scripted controller lands, with Gemini's reasoning shown underneath](docs/media/hover.gif)
+
+A fair warning about predictions: Gemini's look great (within 1 m) but mostly because a hovering rocket is easy to predict. The guess "it keeps its current speed" is right 81% of the time on those same turns, against Gemini's 89%. So every prediction number in this repo sits next to that "nothing changes" baseline. A model only gets credit for understanding the physics if it beats it.
+
+These are small samples (14 or 15 flights each, easy tier, free API tiers), so treat them as first observations, not rankings. The flights, the reasoning and every number are in `results/` and can be replayed.
+
+## Try it
 
 You need [uv](https://docs.astral.sh/uv/).
 
 ```bash
-uv sync --all-extras    # numpy, rerun for the debug view, verifiers and openai for LLM evals
-uv run pytest           # all tests, including the slow PD acceptance checks
-uv run pytest -m "not slow"
-uv run ruff check .
+git clone https://github.com/Optimus2007/rocketland-env && cd rocketland-env
+uv sync --all-extras
+uv run python scripts/run_baseline.py --policy pd_tilt --tiers easy   # the scripted controller, 200 flights
 ```
 
-If the repo lives on an exFAT drive (common for external SSDs on macOS), keep the virtualenv on your internal disk. macOS writes `._` files on exFAT and they break uv's install check:
+Fly any model with an OpenAI compatible API. Groq and Google AI Studio both have free tiers that work:
 
 ```bash
-export UV_PROJECT_ENVIRONMENT="$HOME/.venvs/rocketland-env"
+export GEMINI_API_KEY=...
+uv run python -m baselines.eval_api \
+    --base-url https://generativelanguage.googleapis.com/v1beta/openai/ \
+    --api-key-env GEMINI_API_KEY --model gemini-flash-lite-latest --tier easy --n 20 --rpm 10
+uv run python -m analysis.make_tables     # adds it to the table below
 ```
 
-## Run the baselines
+Every reply is cached in `runs/api_cache`, so a run that stops on a rate limit picks up where it left off. A local model on a Linux GPU works too, through vLLM (`pip install vllm` first):
 
 ```bash
-uv run python scripts/run_baseline.py --policy pd       # scripted controller
-uv run python scripts/run_baseline.py --policy random
+uv run python -m train.eval_local --model Qwen/Qwen3-1.7B --tiers easy --n 200
 ```
 
-This runs the 200 fixed eval seeds per tier, writes one replay file per episode to `runs/<run_name>/episodes/`, and writes a summary with bootstrap confidence intervals to `results/<run_name>.json`.
-
-To watch a replay in Rerun:
+Turn any flight into a GIF like the ones above:
 
 ```bash
-uv run python -m rocketland.rerun_viz runs/m1_pd_eval/episodes/hard_100002.jsonl
+uv sync --extra media
+uv run python -m analysis.make_media duel LEFT.jsonl RIGHT.jsonl --out flight.gif
 ```
 
-## Evaluate a model
-
-Any OpenAI compatible endpoint works (OpenAI, OpenRouter, Groq, Gemini, a local vLLM server).
-
-```bash
-export OPENROUTER_API_KEY=...
-uv run python -m baselines.eval_api --base-url https://openrouter.ai/api/v1 \
-    --api-key-env OPENROUTER_API_KEY --model <model> --tier easy --n 20 --rpm 20
-uv run python -m analysis.make_tables      # rebuilds the results table below
-```
-
-Every response is cached in `runs/api_cache`, so rerunning an eval is free. Or use the Verifiers CLI with the package in `environments/rocketland_env`:
+It also ships as a [Verifiers](https://github.com/PrimeIntellect-ai/verifiers) environment, so RL trainers that speak Verifiers can use it directly:
 
 ```bash
 uv pip install -e environments/rocketland_env
 vf-eval rocketland-env -m <model> -b <base_url> -k <API_KEY_ENV> -n 20 -a '{"tier": "easy"}'
 ```
 
-## The simulator
+## How it works
 
-A 2D rigid body rocket. x points right, z points up, the pad is at x = 0. The state is position, velocity, tilt (positive means leaning right), spin rate and fuel. The policy sets throttle (0 means engine off) and gimbal angle, and that action is held for one second (20 physics steps of 0.05 s). A positive gimbal angle pushes the thrust further right and rotates the rocket toward leaning left.
+### The rocket
 
-The physics is simple on purpose: thrust, gravity, linear drag, angular damping, fuel burn from the rocket equation, and on the medium and hard tiers a gusty sideways wind. Everything random comes from one seed per episode, so the same seed and the same actions give a bit for bit identical flight.
+A 2D rocket, 1000 kg empty plus 500 kg of fuel, with an engine that pushes 2.5 times its full weight. x points right, altitude points up, the pad is at x = 0. The physics is simple on purpose: thrust, gravity, drag, fuel burn and, on the harder tiers, gusty sideways wind. Each episode comes from one seed, and the same seed with the same actions gives the same flight down to the last bit.
 
-A landing counts as a success if, at the moment of contact, the descent speed is under 2 m/s, the sideways speed is under 1 m/s, the rocket is within 10 m of the pad centre, tilted less than 5° and spinning slower than 10°/s.
+A landing counts if, at touchdown, the rocket is coming down slower than 2 m/s, moving sideways slower than 1 m/s, within 10 m of the pad centre, tilted less than 5° and barely spinning. Anything else on touchdown is a crash. Tipping past 90°, flying out of the area or running out of time also fail.
 
-### Tiers
-
-| | easy | medium | hard |
-|---|---|---|---|
-| start altitude | 300 to 400 m | 400 to 600 m | 500 to 800 m |
-| start x | ±20 m | ±150 m | ±300 m |
-| start descent speed | 20 to 30 m/s | 30 to 45 m/s | 40 to 60 m/s |
-| start sideways speed | ±2 m/s | ±8 m/s | ±15 m/s |
-| start tilt | ±2° | ±6° | ±12° |
-| wind mean / gustiness | none | ±0.5 / 0.3 m/s² | ±1.0 / 0.8 m/s² |
-| start fuel | 100% | 80% | 60% |
-| hidden mass and thrust change | none | none | ±10% |
-| max turns | 30 | 40 | 50 |
-
-Train seeds are 0 to 9999. Eval seeds are 100000 to 100199, listed in `rocketland/eval_seeds.json`. I tuned the scripted controller on train seeds only and ran the eval seeds once at the end.
-
-## The task for the model
-
-Each turn the model gets a short text observation:
+### What the model sees
 
 ```
 T+12s | alt 312.4 m | x -41.2 m | vz -38.1 m/s | vx 4.3 m/s
@@ -88,39 +84,59 @@ tilt 2.1° | spin 0.4°/s | fuel 61% | wind accel ~ +1.2 m/s² | time left 28 s
 last prediction: alt err +6.2 m, vz err -1.1 m/s (you said 70% confident; it was within tolerance)
 ```
 
-It can think for a bit, then has to end its reply with one JSON object:
+The system prompt explains the physics, the sign conventions, the controls and the landing rules, with every number computed from the simulator's own config so the text can't drift from the physics.
+
+### What the model replies
+
+It can think in plain text first, then has to end with one JSON object:
 
 ```json
 {"predict": {"alt_m": 280.0, "vz_mps": -30.0, "confidence": 0.7}, "throttle": 0.8, "tilt_deg": -2.0}
 ```
 
-`tilt_deg` is the tilt the model wants. An autopilot inside the sim moves the engine gimbal 20 times a second to get there, the same split between guidance and attitude control that real landers use. There's also an expert mode (`--action-mode gimbal`) where the model sets the gimbal angle directly and holds it for the whole second.
+* `predict`: altitude and vertical speed one second from now, and the probability that both land within 10 m and 2 m/s of the truth.
+* `throttle`: 0 is engine off, anything from 0.25 to 1 is a burn.
+* `tilt_deg`: the lean it wants. An autopilot inside the sim moves the engine nozzle 20 times a second to get there, the way real landers split guidance from balancing. An expert mode (`--action-mode gimbal`) hands the nozzle to the model directly.
 
-`predict` is where it thinks the rocket will be one second from now, and `confidence` is the chance that both numbers come out within 10 m and 2 m/s. Broken or missing JSON means the engine is off for that second. Only the last 6 turns are kept in full, older ones are squashed to one line each, so the prompt stays short enough for small models.
+Broken or missing JSON means the engine is off for that second. Only the last 6 turns are kept in full, older ones shrink to one line each, so prompts stay small enough for small models.
 
-## Reward
+### Tiers
 
-The episode reward is between 0 and 1:
+| | short | easy | medium | hard |
+|---|---|---|---|---|
+| start altitude | 130 to 170 m | 300 to 400 m | 400 to 600 m | 500 to 800 m |
+| start distance from pad | up to 10 m | up to 20 m | up to 150 m | up to 300 m |
+| start descent speed | 10 to 15 m/s | 20 to 30 m/s | 30 to 45 m/s | 40 to 60 m/s |
+| start sideways speed | up to 1 m/s | up to 2 m/s | up to 8 m/s | up to 15 m/s |
+| start tilt | up to 1° | up to 2° | up to 6° | up to 12° |
+| wind (mean / gusts) | none | none | 0.5 / 0.3 m/s² | 1.0 / 0.8 m/s² |
+| start fuel | 100% | 100% | 80% | 60% |
+| secret change to mass and thrust | none | none | none | up to 10% |
+| time limit | 15 s | 30 s | 40 s | 50 s |
+
+`short` exists for training small models on a small GPU. Train seeds are 0 to 9999, eval seeds are 100000 to 100199 (`rocketland/eval_seeds.json`), and nothing was tuned on eval seeds.
+
+### Reward
+
+Between 0 and 1, for RL training:
 
 | part | weight | how it's scored |
 |---|---|---|
-| landing | 0.70 | 1 for a successful landing. A crash gets 0.3 × exp(−impact speed / 10), so a gentle miss still earns something. Timeout or flying off gets 0. |
-| fuel | 0.10 | fraction of the starting fuel left, only if it landed |
-| prediction | 0.15 | per turn exp(−abs alt err / 20) × exp(−abs vz err / 4) |
-| calibration | 0.05 | per turn 1 − (confidence − hit)², a Brier score, so honest confidence wins |
+| landing | 0.70 | 1 for a landing. A crash still gets 0.3 × exp(−impact speed / 10), so a gentler crash is better than a harder one. Flying off or running out of time gets 0. |
+| fuel | 0.10 | the fraction of fuel left, only if it landed |
+| prediction | 0.15 | each turn, exp(−alt error / 20) × exp(−speed error / 4) |
+| calibration | 0.05 | each turn, 1 − (confidence − hit)², the Brier score, which is best when you're honest |
 
-Prediction and calibration only earn credit on turns where the engine is burning, divided by all turns. I added this after spotting a hack: with the engine off the rocket is in free fall, which is trivial to predict, so a model could just never light the engine and still pick up most of those 0.20 points. Malformed replies score 0 on both, so bad formatting never pays.
+Prediction and calibration only count on turns where the engine is burning. Before any model tried it, I noticed that with the engine off the rocket is in free fall, which is trivial to predict, so a model could just never light the engine and still collect most of those points. Four checks against gaming the reward run as tests (`tests/test_reward.py`):
 
-The four anti reward hacking checks are tests in `tests/test_reward.py`:
-
-1. Always engine off scores under 0.05, even with perfect free fall predictions.
-2. Perfect oracle predictions with a crash score at most 0.25.
-3. Always saying confidence 1.0, or always 0.5, scores worse on calibration than honest confidence.
-4. A malformed reply never earns more than a well formed one with the same action.
+1. Never lighting the engine scores under 0.05, even with perfect free fall predictions.
+2. Perfect predictions plus a crash score at most 0.25.
+3. Always claiming confidence 1.0, or always 0.5, scores worse than honest confidence.
+4. A broken reply never scores more than a well formed one with the same action.
 
 ## Results
 
-Generated by `analysis/make_tables.py` from the files in `results/`. 95% bootstrap confidence intervals over episodes. Per flight details (how high flights ended, confidence each turn, and the model quotes word for word) are in `results/flight_notes.json`. Runs marked partial stopped early on a free tier quota.
+Generated by `analysis/make_tables.py` from the files in `results/`, with 95% bootstrap confidence intervals over flights. "Predictions within tolerance" means within 10 m and 2 m/s. The scripted controller's predictions come from asking the simulator directly, so its 100% is a ceiling, not a skill. The full table with every reward part is in [`results/results_table.md`](results/results_table.md), and [`results/flight_notes.json`](results/flight_notes.json) has per flight details and the model quotes word for word.
 
 <!-- results:start -->
 **short**
@@ -158,35 +174,39 @@ Generated by `analysis/make_tables.py` from the files in `results/`. 95% bootstr
 | scripted controller (tilt) | 200 | 50.5 (44.0 to 57.0) | landed 101/200, crashed 99/200 | 100.0% | 52.1% |
 <!-- results:end -->
 
-## Milestone 1 results
+### The scripted controller
 
-From `results/m1_pd_eval.json` and `results/m1_random_eval.json`, 200 eval episodes per tier, 95% bootstrap confidence intervals.
+It's about 200 lines of classic control code, and it exists to prove every tier can be landed and to give the models something to be compared against. It only sees what a model sees, so on hard it has to work out the secret mass and thrust change from how the last second went. In the original direct nozzle mode it lands 100% on easy, 97.5% on medium and 45.5% on hard.
 
-| tier | scripted controller | random |
-|---|---|---|
-| easy | 100% (100 to 100) | 0% |
-| medium | 97.5% (95.0 to 99.5) | 0% |
-| hard | 45.5% (38.5 to 52.0) | 0% |
+Hard tops out around half for any controller. To touch down you need less than 5° of tilt, and at 5° the engine can only push sideways at about 0.86 m/s². Hard tier gusts near the ground are often stronger than that. In the failed hard landings the average wind over the last 5 seconds was 0.86 m/s², against 0.38 m/s² in the successful ones.
 
-The scripted controller isn't the point of the project. It exists to show that every tier can be landed, and it's the ceiling the LLMs get compared against. It only sees what an LLM would see (the state, the wind reading and the nominal vehicle numbers), so on hard it doesn't know the hidden mass and thrust change. It has to work it out from how the last second went.
+## Design decisions, and what made me change them
 
-How it works, briefly:
+* **The model picks a tilt instead of steering the nozzle.** With the nozzle, one degree held for a second spins the rocket at about 18°/s. That's too twitchy at one decision per second, and gpt-oss-120b tipped over in every flight. When the rocket was already tipping it pushed it further 79% of the time, against 12% for the scripted controller (`analysis/steering.py`). If every model scores 0%, RL has nothing to learn from. With tilt controls the scripted controller still lands 100%, 98.5% and 50.5% on easy, medium and hard, so the task isn't easier at the top, just less hostile. Nozzle mode stays available.
 
-* Vertical: a target descent speed that shrinks with altitude, and the throttle that reaches it by the end of each second.
-* Sideways: position error gives a target sideways speed, that gives a target sideways acceleration, and that gives a target tilt. The observed wind is cancelled out.
-* Attitude: the gimbal is held for a whole second, which makes the rotation very twitchy (one degree of gimbal at full throttle spins the rocket at about 18°/s after a second). A plain PD loop on tilt overshoots badly, so it uses the exact one second model of tilt and spin and picks the gimbal that puts the tilt on target with zero spin two seconds later.
+  ![When the rocket was already tipping over, gpt-oss-120b pushed it further 79% of the time, the scripted controller 12%](docs/media/steering.png)
 
-Hard tops out somewhere around 55% for any controller. To touch down you need less than 5° of tilt, and at 5° the engine can push sideways at about g·tan(5°) ≈ 0.86 m/s². Hard tier gusts are often stronger than that near the ground, so the rocket drifts no matter what. In the failed hard landings the average wind over the last 5 seconds was 0.86 m/s², against 0.38 m/s² in the successful ones.
+* **The model is told about the time limit.** At first it wasn't. Gemini read "under 2 m/s at touchdown" as a speed to hold the whole way down and ran out of time. Now the prompt states the limit and every turn shows the time left. Gemini still hovered, which makes it a real result rather than a prompt bug.
+* **Predictions are compared to a "nothing changes" guess.** See above. Without it, a hovering model looks like a great physicist.
+* **Prediction points only count while the engine burns.** See the reward section.
+* **Minimum throttle is 0.25, not 0.4.** At 0.4 the weakest burn was stronger than the rocket's weight, so it could never hover, and the last few metres became a trap of bouncing up and dropping down until time ran out.
+* **Wind remembers gusts for about 5 seconds**, and the gust size means the long run spread of the wind around its mean.
 
-## Changes from the original spec
+## Related work
 
-* **The model picks a target tilt, not a gimbal angle.** The first real model I tried, gpt-oss-120b, set the gimbal directly and tipped the rocket over in 15 out of 15 easy episodes, about 8 seconds in on average. Its altitude predictions were only about 3 m off, so it understood the vertical physics fine. The steering was the problem: when the rocket was already tipping over, it pushed it further 79% of the time (the scripted controller does that 12% of the time, see `analysis/steering.py`). One degree of gimbal held for a second spins the rocket at about 18°/s, which is too twitchy to fly at one decision per second. If every model scores 0%, there's nothing for RL to learn from. With a target tilt the scripted controller still lands 100% / 98.5% / 50.5% on the eval seeds, so the task is no easier at the top end, the controls are just humane. The gimbal mode stays as an expert setting.
+* Rodriguez-Fernandez et al., [Language Models are Spacecraft Operators](https://arxiv.org/abs/2404.00413) (2024) and [LLMs as Autonomous Spacecraft Operators in Kerbal Space Program](https://arxiv.org/abs/2505.19896) (2025). LLM agents for orbital pursuit games in KSP. They score the outcome; RocketLand also scores each step's prediction.
+* [Know Thyself: Evaluating Self-prediction Capabilities in LM Agents](https://library.sparai.org/attachments/reports/rechWg1TuUP4o1vsT/know-thyself-evaluating-self-prediction-capabilities-in-lm-agents-4o1vst.pdf). Finds agents are poor at predicting their own outcomes, in text tasks.
+* [Self-Simulation as Knowledge Restatement in LLM Agents](https://arxiv.org/pdf/2611.38541v1). Argues world model claims need trivial baselines next to them, which is why the "nothing changes" column exists.
+* [LLMPC: Large Language Model Predictive Control](https://arxiv.org/abs/2501.02486). LLMs as planners inside a control loop.
 
-* **The model is told about the time limit.** The spec's prompt never mentioned it. Gemini Flash Lite flew a clean, centred, upright descent at 1.5 m/s (it took the 2 m/s touchdown rule as a speed to hold all the way down) and ran out of time 237 m up. The system prompt now states the limit and every observation shows the time left.
-* **Prediction and calibration only count on powered turns.** See the reward section, it closes a free fall prediction hack.
+## Limitations
 
-* **Minimum throttle is 0.25, not 0.4.** At 0.4 the engine's lowest setting pushes harder than the rocket weighs, even with a full tank, so it can never hover. With the action held for a whole second, the last few metres became a trap: min throttle carries you back up, engine off drops you 9.8 m/s in one second, and nothing in between works. The scripted controller spent whole episodes bouncing at 2 to 10 m until it timed out. At 0.25 the rocket can hover at every mass from full to empty, which is also what the spec's own hover test assumes.
-* **Wind time constant.** The spec didn't give one. I used 5 s, and read the wind "sigma" as the long run spread of the wind around its mean, so 0.3 m/s² means what it says.
+2D only, simplified physics, text only (no images), one decision per second, and an autopilot that does the fine balancing in the default mode. The LLM samples so far are small and come from free API tiers. The eval set is 200 seeds per tier.
+
+## What's next
+
+* **Training.** Can a small open model (Qwen3 1.7B) learn to land with reinforcement learning on a free Kaggle GPU? And the more interesting question: if it learns to land, do its predictions get better too, or are flying and understanding separate skills even after training?
+* **A 3D replay viewer** in the browser, so any flight can be watched from any angle.
 
 ## License
 

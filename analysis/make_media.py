@@ -410,6 +410,65 @@ def steering_chart(out: Path, llm_json: Path, pd_json: Path, llm_label: str) -> 
     print(f"wrote {out}")
 
 
+def lineup(
+    paths: list[Path],
+    labels: list[str],
+    colors: list[str],
+    captions: list[str],
+    out: Path,
+    title: str,
+    speed: float = 3.0,
+    fps: int = 12,
+    hold_s: float = 3.0,
+) -> None:
+    """Several flights side by side, each in its own panel, all on one clock."""
+    flights = [load_flight(p) for p in paths]
+    n = len(flights)
+    fig = plt.figure(figsize=(12, 6.75), dpi=100)
+    fig.text(0.04, 0.95, title, fontsize=17, fontweight="bold", color=TEXT, va="top")
+    left, right, gap = 0.06, 0.985, 0.045
+    w = (right - left - gap * (n - 1)) / n
+    panels, arts = [], []
+    for k, (f, lab, col, cap) in enumerate(zip(flights, labels, colors, captions, strict=True)):
+        ax = fig.add_axes([left + k * (w + gap), 0.16, w, 0.62])
+        p = Panel(ax, f, col, lab, cap)
+        a = _setup_panel(p)
+        p.ax.title.set_fontsize(12)
+        if k:
+            ax.set_ylabel("")
+        a["readout"].set_fontsize(8.5)
+        a["badge"].set_fontsize(13)
+        panels.append(p)
+        arts.append(a)
+    fig.text(0.04, 0.03, "github.com/Optimus2007/rocketland-env", fontsize=9, color=TEXT_2)
+    end = max(f.end_t for f in flights)
+    n_frames = math.ceil(end / speed * fps) + 1 + int(hold_s * fps)
+
+    def draw(i: int):
+        t = min(i * speed / fps, end)
+        for p, a in zip(panels, arts, strict=True):
+            f = p.flight
+            tt = min(t, f.end_t)
+            st = f.state_at(tt)
+            upto = f.steps[: min(round(tt / 0.05) + 1, len(f.steps))]
+            a["trail"].set_data([s["x"] for s in upto], [s["z"] for s in upto])
+            body, flame = _rocket_shapes(p.ax, st["x"], st["z"], st["theta"], st["throttle"], 26)
+            a["body"].set_xy(body)
+            a["flame"].set_visible(bool(flame))
+            if flame:
+                a["flame"].set_xy(flame)
+            a["readout"].set_text(f"T+{tt:4.1f}s\nalt {st['z']:5.0f} m")
+            a["badge"].set_text(f.outcome_reason)
+            a["badge"].set_visible(t >= f.end_t)
+        return []
+
+    anim = FuncAnimation(fig, draw, frames=n_frames, blit=False)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    anim.save(out, writer=PillowWriter(fps=fps))
+    plt.close(fig)
+    print(f"wrote {out} ({out.stat().st_size / 1e6:.1f} MB, {n_frames} frames)")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -426,6 +485,11 @@ def main() -> None:
     d.add_argument("--fps", type=int, default=12)
     d.add_argument("--right-color", default=ORANGE)
     d.add_argument("--left-note", default="")
+    lu = sub.add_parser("lineup", help="pairs of EPISODE LABEL COLOR CAPTION")
+    lu.add_argument("spec", nargs="+")
+    lu.add_argument("--out", type=Path, required=True)
+    lu.add_argument("--title", default="")
+    lu.add_argument("--speed", type=float, default=3.0)
     c = sub.add_parser("confidence")
     c.add_argument("episode", type=Path)
     c.add_argument("--out", type=Path, required=True)
@@ -452,6 +516,20 @@ def main() -> None:
             a.fps,
             right_color=a.right_color,
             left_note=a.left_note.replace("\\n", "\n"),
+        )
+    elif a.cmd == "lineup":
+        q = a.spec
+        if len(q) % 4:
+            raise SystemExit("lineup takes groups of four: EPISODE LABEL COLOR CAPTION")
+        groups = [q[k : k + 4] for k in range(0, len(q), 4)]
+        lineup(
+            [Path(g[0]) for g in groups],
+            [g[1] for g in groups],
+            [g[2] for g in groups],
+            [g[3] for g in groups],
+            a.out,
+            a.title,
+            a.speed,
         )
     elif a.cmd == "confidence":
         confidence_chart(a.episode, a.out, a.label)
