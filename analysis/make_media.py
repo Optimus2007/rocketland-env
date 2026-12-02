@@ -106,6 +106,11 @@ def _thought(turn: dict | None, width: int = 46, lines: int = 4) -> str:
         return ""
     text = (turn.get("reasoning") or "").strip()
     if not text:
+        # models without a separate thinking field write it before the JSON
+        reply = turn.get("reply") or ""
+        cut = reply.rfind('{"predict"')
+        text = (reply[:cut] if cut >= 0 else "").strip().strip("`").strip()
+    if not text:
         return ""
     text = " ".join(text.split())
     wrapped = textwrap.wrap(text, width)
@@ -214,7 +219,7 @@ def duel(
     fl, fr = load_flight(left), load_flight(right)
     fig = plt.figure(figsize=(12, 6.75), dpi=100)
     fig.text(0.04, 0.95, title, fontsize=17, fontweight="bold", color=TEXT, va="top")
-    has_thoughts = any(t.get("reasoning") for t in fr.turns)
+    has_thoughts = any(_thought(t) for t in fr.turns)
     bottom = 0.30 if has_thoughts else 0.09
     axl = fig.add_axes([0.07, bottom, 0.40, 0.84 - bottom - 0.04])
     axr = fig.add_axes([0.56, bottom, 0.40, 0.84 - bottom - 0.04])
