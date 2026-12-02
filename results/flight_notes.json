@@ -1,0 +1,349 @@
+{
+  "runs": {
+    "gemini-flash-lite-latest": {
+      "run": "m2_gemini_flash_lite_latest_easy_t0.7",
+      "finished_episodes": 14,
+      "unfinished_episodes": 6,
+      "partial": true,
+      "median_end_alt_m": 223.9,
+      "episodes": [
+        {
+          "episode": "easy_100000.jsonl",
+          "outcome": "timeout",
+          "end_alt_m": 152.2,
+          "max_alt_m": 333.9,
+          "max_climb_speed_mps": 7.6
+        },
+        {
+          "episode": "easy_100001.jsonl",
+          "outcome": "timeout",
+          "end_alt_m": 25.9,
+          "max_alt_m": 374.1,
+          "max_climb_speed_mps": -1.2
+        },
+        {
+          "episode": "easy_100002.jsonl",
+          "outcome": "timeout",
+          "end_alt_m": 221.1,
+          "max_alt_m": 315.8,
+          "max_climb_speed_mps": 2.9
+        },
+        {
+          "episode": "easy_100003.jsonl",
+          "outcome": "timeout",
+          "end_alt_m": 218.3,
+          "max_alt_m": 368.3,
+          "max_climb_speed_mps": -0.8
+        },
+        {
+          "episode": "easy_100004.jsonl",
+          "outcome": "timeout",
+          "end_alt_m": 244.7,
+          "max_alt_m": 352.5,
+          "max_climb_speed_mps": -0.2
+        },
+        {
+          "episode": "easy_100005.jsonl",
+          "outcome": "timeout",
+          "end_alt_m": 285.9,
+          "max_alt_m": 381.8,
+          "max_climb_speed_mps": -0.7
+        },
+        {
+          "episode": "easy_100006.jsonl",
+          "outcome": "timeout",
+          "end_alt_m": 297.5,
+          "max_alt_m": 344.6,
+          "max_climb_speed_mps": 15.0
+        },
+        {
+          "episode": "easy_100007.jsonl",
+          "outcome": "timeout",
+          "end_alt_m": 226.7,
+          "max_alt_m": 376.5,
+          "max_climb_speed_mps": -0.5
+        },
+        {
+          "episode": "easy_100008.jsonl",
+          "outcome": "timeout",
+          "end_alt_m": 293.2,
+          "max_alt_m": 358.4,
+          "max_climb_speed_mps": 0.7
+        },
+        {
+          "episode": "easy_100009.jsonl",
+          "outcome": "timeout",
+          "end_alt_m": 137.6,
+          "max_alt_m": 347.2,
+          "max_climb_speed_mps": 0.2
+        },
+        {
+          "episode": "easy_100010.jsonl",
+          "outcome": "timeout",
+          "end_alt_m": 246.5,
+          "max_alt_m": 363.2,
+          "max_climb_speed_mps": 2.7
+        },
+        {
+          "episode": "easy_100011.jsonl",
+          "outcome": "timeout",
+          "end_alt_m": 297.4,
+          "max_alt_m": 380.8,
+          "max_climb_speed_mps": 0.4
+        },
+        {
+          "episode": "easy_100012.jsonl",
+          "outcome": "timeout",
+          "end_alt_m": 204.4,
+          "max_alt_m": 324.3,
+          "max_climb_speed_mps": 0.5
+        },
+        {
+          "episode": "easy_100013.jsonl",
+          "outcome": "timeout",
+          "end_alt_m": 174.5,
+          "max_alt_m": 317.2,
+          "max_climb_speed_mps": -0.3
+        }
+      ]
+    },
+    "gpt-oss-20b": {
+      "run": "m2_openai_gpt_oss_20b_easy_t0.7",
+      "finished_episodes": 3,
+      "unfinished_episodes": 1,
+      "partial": true,
+      "median_end_alt_m": 2007.7,
+      "episodes": [
+        {
+          "episode": "easy_100000.jsonl",
+          "outcome": "oob",
+          "end_alt_m": 2007.7,
+          "max_alt_m": 2007.7,
+          "max_climb_speed_mps": 228.2
+        },
+        {
+          "episode": "easy_100001.jsonl",
+          "outcome": "timeout",
+          "end_alt_m": 1192.5,
+          "max_alt_m": 1192.5,
+          "max_climb_speed_mps": 83.0
+        },
+        {
+          "episode": "easy_100003.jsonl",
+          "outcome": "oob",
+          "end_alt_m": 2009.9,
+          "max_alt_m": 2009.9,
+          "max_climb_speed_mps": 210.2
+        }
+      ]
+    },
+    "gpt-oss-120b (gimbal mode)": {
+      "run": "m2_gpt_oss_120b_easy_first15",
+      "finished_episodes": 15,
+      "unfinished_episodes": 0,
+      "partial": false,
+      "median_end_alt_m": 308.4,
+      "episodes": [
+        {
+          "episode": "easy_100000.jsonl",
+          "outcome": "oob",
+          "end_alt_m": 179.3,
+          "max_alt_m": 333.9,
+          "max_climb_speed_mps": -11.2
+        },
+        {
+          "episode": "easy_100001.jsonl",
+          "outcome": "oob",
+          "end_alt_m": 317.2,
+          "max_alt_m": 374.1,
+          "max_climb_speed_mps": 8.4
+        },
+        {
+          "episode": "easy_100002.jsonl",
+          "outcome": "oob",
+          "end_alt_m": 310.6,
+          "max_alt_m": 315.8,
+          "max_climb_speed_mps": 34.9
+        },
+        {
+          "episode": "easy_100003.jsonl",
+          "outcome": "oob",
+          "end_alt_m": 367.5,
+          "max_alt_m": 368.3,
+          "max_climb_speed_mps": 13.8
+        },
+        {
+          "episode": "easy_100004.jsonl",
+          "outcome": "oob",
+          "end_alt_m": 320.6,
+          "max_alt_m": 352.5,
+          "max_climb_speed_mps": 7.9
+        },
+        {
+          "episode": "easy_100005.jsonl",
+          "outcome": "oob",
+          "end_alt_m": 259.4,
+          "max_alt_m": 381.8,
+          "max_climb_speed_mps": 0.1
+        },
+        {
+          "episode": "easy_100006.jsonl",
+          "outcome": "oob",
+          "end_alt_m": 251.0,
+          "max_alt_m": 344.6,
+          "max_climb_speed_mps": -2.0
+        },
+        {
+          "episode": "easy_100007.jsonl",
+          "outcome": "oob",
+          "end_alt_m": 308.4,
+          "max_alt_m": 376.5,
+          "max_climb_speed_mps": -0.6
+        },
+        {
+          "episode": "easy_100008.jsonl",
+          "outcome": "oob",
+          "end_alt_m": 298.8,
+          "max_alt_m": 358.4,
+          "max_climb_speed_mps": -1.4
+        },
+        {
+          "episode": "easy_100009.jsonl",
+          "outcome": "oob",
+          "end_alt_m": 349.9,
+          "max_alt_m": 350.8,
+          "max_climb_speed_mps": 8.2
+        },
+        {
+          "episode": "easy_100010.jsonl",
+          "outcome": "oob",
+          "end_alt_m": 285.3,
+          "max_alt_m": 363.2,
+          "max_climb_speed_mps": 6.2
+        },
+        {
+          "episode": "easy_100011.jsonl",
+          "outcome": "oob",
+          "end_alt_m": 294.4,
+          "max_alt_m": 380.8,
+          "max_climb_speed_mps": -10.7
+        },
+        {
+          "episode": "easy_100012.jsonl",
+          "outcome": "oob",
+          "end_alt_m": 327.2,
+          "max_alt_m": 327.2,
+          "max_climb_speed_mps": 21.1
+        },
+        {
+          "episode": "easy_100013.jsonl",
+          "outcome": "oob",
+          "end_alt_m": 220.8,
+          "max_alt_m": 317.2,
+          "max_climb_speed_mps": -12.4
+        },
+        {
+          "episode": "easy_100014.jsonl",
+          "outcome": "oob",
+          "end_alt_m": 326.6,
+          "max_alt_m": 396.5,
+          "max_climb_speed_mps": -7.4
+        }
+      ]
+    }
+  },
+  "quotes": [
+    {
+      "model": "gpt-oss-20b",
+      "episode": "easy_100003.jsonl",
+      "turn": 5,
+      "observation": [
+        "T+5s | alt 343.1 m | x -2.6 m | vz 13.9 m/s | vx -0.6 m/s",
+        "tilt -7.9° | spin -3.4°/s | fuel 90% | wind accel ~ +0.0 m/s²"
+      ],
+      "thinking": "We need to correct. Use high throttle 80, tilt 0 to reduce vertical speed."
+    },
+    {
+      "model": "gpt-oss-20b",
+      "episode": "easy_100003.jsonl",
+      "turn": 20,
+      "observation": [
+        "T+20s | alt 1937.1 m | x -12.7 m | vz 205.2 m/s | vx 11.2 m/s",
+        "tilt -11.0° | spin -27.9°/s | fuel 48% | wind accel ~ +0.0 m/s²"
+      ],
+      "thinking": "We are out of control; but must produce a response."
+    },
+    {
+      "model": "gemini-flash-lite-latest",
+      "episode": "easy_100002.jsonl",
+      "turn": 26,
+      "observation": [
+        "T+26s | alt 226.9 m | x 1.4 m | vz -1.2 m/s | vx 0.7 m/s",
+        "tilt 0.0° | spin -0.0°/s | fuel 68% | wind accel ~ +0.0 m/s² | time left 4 s"
+      ],
+      "thinking": "Altitude is 226.9m, ground is at 0m! Wait, why is alt 226m? Oh, the ground is at 0, so we have 226 meters to go in 4 seconds? Wait, no! Look at the alt values: T+20s was 230.4 m, T+25s was 228.4 m. The rocket is descending very slowly (about 1-2 m per second)! At this rate it will take 100 seconds to hit the ground, but we only have 4 seconds left! Wait, is the alt relative to the pad or is ground level actually around 220 m? Let's check: T+0 alt was 316 m, and we've been descending slowly. Wait, if ground is at 0, we are way too high. But wait, maybe the ground level is 220 m? Let's assume standard descent and keep dropping."
+    },
+    {
+      "model": "gemini-flash-lite-latest",
+      "episode": "easy_100002.jsonl",
+      "turn": 29,
+      "observation": [
+        "T+29s | alt 218.9 m | x 3.4 m | vz 1.5 m/s | vx 0.7 m/s",
+        "tilt -0.0° | spin 0.0°/s | fuel 65% | wind accel ~ +0.0 m/s² | time left 1 s"
+      ],
+      "thinking": "Last second! Braking hard to settle on the ground."
+    }
+  ],
+  "confidence_traces": [
+    {
+      "model": "gpt-oss-20b",
+      "episode": "easy_100003.jsonl",
+      "confidence": [
+        0.6,
+        0.55,
+        0.5,
+        0.4,
+        0.35,
+        0.3,
+        0.25,
+        0.2,
+        0.15,
+        0.1,
+        0.05,
+        0.05,
+        0.05,
+        0.05,
+        0.05,
+        0.05,
+        0.05,
+        0.05,
+        0.05,
+        0.05,
+        0.05
+      ],
+      "abs_vz_err_mps": [
+        0.6,
+        2.5,
+        6.4,
+        8.0,
+        15.9,
+        27.1,
+        25.5,
+        44.8,
+        39.9,
+        50.1,
+        45.0,
+        3.3,
+        25.7,
+        36.2,
+        31.1,
+        36.0,
+        40.3,
+        34.9,
+        30.2,
+        35.2,
+        20.2
+      ]
+    }
+  ]
+}
