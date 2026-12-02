@@ -137,7 +137,25 @@ HARD = TierConfig(
     max_turns=50,
 )
 
-TIERS: dict[str, TierConfig] = {t.name: t for t in (EASY, MEDIUM, HARD)}
+# Short debug variant of easy for training on a small GPU (SPEC section 10): lower, slower
+# start and half the turns, so an episode is cheap and a small model gets some signal.
+SHORT = TierConfig(
+    name="short",
+    alt=(130.0, 170.0),
+    x=(-10.0, 10.0),
+    vz=(-15.0, -10.0),
+    vx=(-1.0, 1.0),
+    tilt_deg=(-1.0, 1.0),
+    wind_mean_max=0.0,
+    wind_sigma=0.0,
+    wind_tau=5.0,
+    wind_obs_noise=0.0,
+    fuel_frac=1.0,
+    hidden_variation=0.0,
+    max_turns=15,
+)
+
+TIERS: dict[str, TierConfig] = {t.name: t for t in (EASY, MEDIUM, HARD, SHORT)}
 
 # Seeds (SPEC section 6). Train and eval never overlap.
 TRAIN_SEEDS = range(0, 10_000)
