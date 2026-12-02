@@ -1,0 +1,136 @@
+"""All physical constants, termination thresholds and tier definitions.
+
+Nothing else in the package should hard code a number that belongs here.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class SimConfig:
+    """Vehicle, physics and termination constants (SPEC section 4.3 and 4.6)."""
+
+    # vehicle
+    dry_mass: float = 1000.0  # kg
+    fuel_capacity: float = 500.0  # kg
+    T_max: float = 37000.0  # N
+    # SPEC started at 0.4, but then min thrust is above the weight even with a full tank,
+    # so the rocket can never hover. With 1 s holds that turns the last few metres into a
+    # trap (min throttle climbs, engine off drops 9.8 m/s per second). 0.25 lets it hover
+    # at every mass from full to dry. Changed in M1, recorded in the README.
+    min_throttle: float = 0.25
+    Isp: float = 250.0  # s
+    g0: float = 9.80665  # m/s^2, used only for the rocket equation
+    g: float = 9.81  # m/s^2, gravity on the rocket
+    max_gimbal_deg: float = 10.0
+    L_arm: float = 5.0  # m, engine to centre of mass
+    inertia_k: float = 8.0  # m^2, I = inertia_k * mass
+    drag_coeff: float = 0.02  # 1/s, linear drag on velocity
+    ang_damping: float = 0.1  # 1/s
+
+    # time
+    dt: float = 0.05  # s, physics step
+    decision_interval: float = 1.0  # s, one policy turn
+
+    # success at touchdown
+    success_vz: float = 2.0  # m/s
+    success_vx: float = 1.0  # m/s
+    success_x: float = 10.0  # m
+    success_theta_deg: float = 5.0
+    success_omega_deg: float = 10.0  # deg/s
+
+    # out of bounds
+    oob_x: float = 1000.0  # m
+    oob_z: float = 2000.0  # m
+    oob_theta_deg: float = 90.0
+
+    # prediction tolerance used for a "hit" (SPEC 5.3)
+    pred_tol_alt: float = 10.0  # m
+    pred_tol_vz: float = 2.0  # m/s
+
+    @property
+    def steps_per_interval(self) -> int:
+        n = round(self.decision_interval / self.dt)
+        if abs(n * self.dt - self.decision_interval) > 1e-9:
+            raise ValueError("decision_interval must be a whole number of physics steps")
+        return n
+
+
+@dataclass(frozen=True)
+class TierConfig:
+    """Initial condition ranges and disturbances for one difficulty tier (SPEC section 6).
+
+    Ranges are (low, high) and sampled uniformly. Symmetric ranges like "x within 20 m"
+    are written as (-20, 20).
+    """
+
+    name: str
+    alt: tuple[float, float]  # m
+    x: tuple[float, float]  # m
+    vz: tuple[float, float]  # m/s
+    vx: tuple[float, float]  # m/s
+    tilt_deg: tuple[float, float]
+    wind_mean_max: float  # per episode mean drawn uniformly from [-max, max], m/s^2
+    wind_sigma: float  # long run std of the wind around its mean, m/s^2
+    wind_tau: float  # s, how long a gust is remembered
+    wind_obs_noise: float  # std of the noise on the wind reading shown to the policy, m/s^2
+    fuel_frac: float  # starting fuel as a fraction of capacity
+    hidden_variation: float  # dry mass and T_max each scaled by U(1-v, 1+v), never revealed
+    max_turns: int
+
+
+EASY = TierConfig(
+    name="easy",
+    alt=(300.0, 400.0),
+    x=(-20.0, 20.0),
+    vz=(-30.0, -20.0),
+    vx=(-2.0, 2.0),
+    tilt_deg=(-2.0, 2.0),
+    wind_mean_max=0.0,
+    wind_sigma=0.0,
+    wind_tau=5.0,
+    wind_obs_noise=0.0,
+    fuel_frac=1.0,
+    hidden_variation=0.0,
+    max_turns=30,
+)
+
+MEDIUM = TierConfig(
+    name="medium",
+    alt=(400.0, 600.0),
+    x=(-150.0, 150.0),
+    vz=(-45.0, -30.0),
+    vx=(-8.0, 8.0),
+    tilt_deg=(-6.0, 6.0),
+    wind_mean_max=0.5,
+    wind_sigma=0.3,
+    wind_tau=5.0,
+    wind_obs_noise=0.0,
+    fuel_frac=0.8,
+    hidden_variation=0.0,
+    max_turns=40,
+)
+
+HARD = TierConfig(
+    name="hard",
+    alt=(500.0, 800.0),
+    x=(-300.0, 300.0),
+    vz=(-60.0, -40.0),
+    vx=(-15.0, 15.0),
+    tilt_deg=(-12.0, 12.0),
+    wind_mean_max=1.0,
+    wind_sigma=0.8,
+    wind_tau=5.0,
+    wind_obs_noise=0.3,
+    fuel_frac=0.6,
+    hidden_variation=0.1,
+    max_turns=50,
+)
+
+TIERS: dict[str, TierConfig] = {t.name: t for t in (EASY, MEDIUM, HARD)}
+
+# Seeds (SPEC section 6). Train and eval never overlap.
+TRAIN_SEEDS = range(0, 10_000)
+EVAL_SEEDS = range(100_000, 100_200)
