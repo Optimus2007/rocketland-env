@@ -1,0 +1,12 @@
+{
+  "run_dir": "runs/m2_gpt_oss_120b_easy_first15",
+  "episodes": 15,
+  "out_of_bounds": 15,
+  "mean_time_to_oob_s": 8.303333333333333,
+  "min_tilt_deg": 2.0,
+  "min_spin_degps": 1.0,
+  "falling_over_turns_with_gimbal": 76,
+  "wrong_way": 60,
+  "right_way": 16,
+  "wrong_way_fraction": 0.7894736842105263
+}

@@ -1,0 +1,12 @@
+{
+  "run_dir": "runs/m1_pd_eval",
+  "episodes": 600,
+  "out_of_bounds": 0,
+  "mean_time_to_oob_s": null,
+  "min_tilt_deg": 2.0,
+  "min_spin_degps": 1.0,
+  "falling_over_turns_with_gimbal": 2304,
+  "wrong_way": 285,
+  "right_way": 2019,
+  "wrong_way_fraction": 0.12369791666666667
+}
