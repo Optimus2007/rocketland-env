@@ -3,7 +3,10 @@
 The reply must end with one JSON object like
 
     {"predict": {"alt_m": 280.0, "vz_mps": -30.0, "confidence": 0.7},
-     "throttle": 0.8, "gimbal_deg": -2.0}
+     "throttle": 0.8, "tilt_deg": -2.0}
+
+In the default tilt mode the steering key is ``tilt_deg`` (a target tilt for the
+autopilot). In the expert gimbal mode it is ``gimbal_deg`` (the nozzle angle).
 
 Surrounding text and code fences are fine. If there are several JSON objects the last one
 counts. If anything is missing, broken or not a number, the whole reply is invalid: the
@@ -27,23 +30,16 @@ class ParsedAction:
     format_ok: bool
     throttle: float
     gimbal_deg: float
-    alt_m: float | None
-    vz_mps: float | None
-    confidence: float | None
+    tilt_deg: float | None = None  # target tilt, in tilt mode
+    alt_m: float | None = None
+    vz_mps: float | None = None
+    confidence: float | None = None
     clamped: tuple[str, ...] = ()  # names of fields that were clamped
     error: str | None = None
 
 
 def _invalid(reason: str) -> ParsedAction:
-    return ParsedAction(
-        format_ok=False,
-        throttle=0.0,
-        gimbal_deg=0.0,
-        alt_m=None,
-        vz_mps=None,
-        confidence=None,
-        error=reason,
-    )
+    return ParsedAction(format_ok=False, throttle=0.0, gimbal_deg=0.0, error=reason)
 
 
 def find_last_json_object(text: str) -> tuple[dict | None, str | None]:
@@ -88,8 +84,12 @@ def _number(obj: dict, key: str) -> float | None:
     return v if math.isfinite(v) else None
 
 
-def parse_action(text: str | None, cfg: SimConfig | None = None) -> ParsedAction:
+def parse_action(
+    text: str | None, cfg: SimConfig | None = None, mode: str = "gimbal"
+) -> ParsedAction:
+    """Parse a reply. ``mode`` is "gimbal" (needs gimbal_deg) or "tilt" (needs tilt_deg)."""
     cfg = cfg or SimConfig()
+    steer_key = "tilt_deg" if mode == "tilt" else "gimbal_deg"
     if not text:
         return _invalid("empty reply")
     obj, err = find_last_json_object(text)
@@ -100,7 +100,7 @@ def parse_action(text: str | None, cfg: SimConfig | None = None) -> ParsedAction
     if not isinstance(pred, dict):
         return _invalid("missing 'predict' object")
     throttle = _number(obj, "throttle")
-    gimbal = _number(obj, "gimbal_deg")
+    steer = _number(obj, steer_key)
     alt = _number(pred, "alt_m")
     vz = _number(pred, "vz_mps")
     conf = _number(pred, "confidence")
@@ -108,7 +108,7 @@ def parse_action(text: str | None, cfg: SimConfig | None = None) -> ParsedAction
         name
         for name, v in (
             ("throttle", throttle),
-            ("gimbal_deg", gimbal),
+            (steer_key, steer),
             ("predict.alt_m", alt),
             ("predict.vz_mps", vz),
             ("predict.confidence", conf),
@@ -117,7 +117,7 @@ def parse_action(text: str | None, cfg: SimConfig | None = None) -> ParsedAction
     ]
     if missing:
         return _invalid("missing or non numeric: " + ", ".join(missing))
-    assert throttle is not None and gimbal is not None and conf is not None
+    assert throttle is not None and steer is not None and conf is not None
 
     clamped: list[str] = []
 
@@ -128,12 +128,19 @@ def parse_action(text: str | None, cfg: SimConfig | None = None) -> ParsedAction
         return c
 
     throttle = clamp("throttle", throttle, 0.0, 1.0)
-    gimbal = clamp("gimbal_deg", gimbal, -cfg.max_gimbal_deg, cfg.max_gimbal_deg)
+    if mode == "tilt":
+        lim = cfg.max_target_tilt_deg
+        tilt: float | None = clamp("tilt_deg", steer, -lim, lim)
+        gimbal = 0.0
+    else:
+        tilt = None
+        gimbal = clamp("gimbal_deg", steer, -cfg.max_gimbal_deg, cfg.max_gimbal_deg)
     conf = clamp("confidence", conf, 0.0, 1.0)
     return ParsedAction(
         format_ok=True,
         throttle=throttle,
         gimbal_deg=gimbal,
+        tilt_deg=tilt,
         alt_m=alt,
         vz_mps=vz,
         confidence=conf,

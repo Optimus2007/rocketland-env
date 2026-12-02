@@ -110,6 +110,7 @@ class EpisodeLogger:
                     "gimbal_deg": action.gimbal_deg,
                     "requested_throttle": action.requested_throttle,
                     "requested_gimbal_deg": action.requested_gimbal_deg,
+                    "target_tilt_deg": action.target_tilt_deg,
                     "clamped": action.clamped,
                     "snapped": action.throttle_snapped,
                 },

@@ -32,20 +32,21 @@ class PolicyInput:
     tier: TierConfig
     # Oracle world model: returns the true state after holding (throttle, gimbal) for one
     # interval, using a private copy of the sim. Only scripted baselines may use it.
-    oracle: Callable[[float, float], State]
+    oracle: Callable[..., State]  # oracle(throttle, gimbal_deg, target_tilt_deg=None)
     history: tuple[TurnRecord, ...] = ()
 
 
 @dataclass(frozen=True)
 class PolicyOutput:
     throttle: float
-    gimbal_deg: float
+    gimbal_deg: float  # ignored when target_tilt_deg is set
     prediction: Prediction | None = None
     reply: str | None = None
     format_ok: bool = True
     observation: str | None = None  # the text the policy was shown, for the replay log
     clamped_fields: tuple[str, ...] = ()  # fields the parser had to clamp
     reasoning: str | None = None  # separate thinking text, for models that return one
+    target_tilt_deg: float | None = None  # set this to let the autopilot steer
 
 
 class Policy(Protocol):
@@ -94,9 +95,11 @@ class EpisodeResult:
         return sum(not r.output.format_ok for r in self.turn_records) / len(self.turn_records)
 
 
-def _make_oracle(sim: RocketSim) -> Callable[[float, float], State]:
-    def oracle(throttle: float, gimbal_deg: float) -> State:
-        return sim.clone().step_interval(throttle, gimbal_deg).state
+def _make_oracle(sim: RocketSim) -> Callable[..., State]:
+    def oracle(
+        throttle: float, gimbal_deg: float = 0.0, target_tilt_deg: float | None = None
+    ) -> State:
+        return sim.clone().step_interval(throttle, gimbal_deg, target_tilt_deg).state
 
     return oracle
 
@@ -160,7 +163,7 @@ class EpisodeStepper:
     def apply(self, out: PolicyOutput) -> TurnRecord:
         inp_turn, state = self.sim.turn, self.state
         wind_obs = self.policy_input().wind_obs
-        res = self.sim.step_interval(out.throttle, out.gimbal_deg)
+        res = self.sim.step_interval(out.throttle, out.gimbal_deg, out.target_tilt_deg)
         alt_err, vz_err, hit = score_prediction(self.cfg, out.prediction, res.state)
         rec = TurnRecord(
             turn=inp_turn,

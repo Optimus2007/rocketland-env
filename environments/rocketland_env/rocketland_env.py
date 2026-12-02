@@ -153,6 +153,7 @@ def load_environment(
     num_train_episodes: int = 1000,
     num_eval_episodes: int = 200,
     max_history_turns: int = 6,
+    action_mode: str = "tilt",
     **kwargs: Any,
 ) -> vf.Environment:
     """RocketLand: land a 2D rocket while predicting your own next state.
@@ -162,6 +163,8 @@ def load_environment(
         num_train_episodes: training rows, drawn from train seeds 0 to 9999.
         num_eval_episodes: eval rows, from the fixed eval seeds 100000 to 100199.
         max_history_turns: recent turns kept in full, older ones squashed to one line.
+        action_mode: "tilt" (the model picks a target tilt and an autopilot steers) or
+            "gimbal" (the model sets the engine gimbal directly, much harder).
     """
     if tier not in TIERS:
         raise ValueError(f"tier must be one of {list(TIERS)}")
@@ -169,7 +172,7 @@ def load_environment(
         raise ValueError(f"num_eval_episodes must be between 1 and {len(EVAL_SEEDS)}")
     sim_cfg = SimConfig()
     reward_cfg = RewardConfig()
-    prompt_cfg = PromptConfig(max_history_turns=max_history_turns)
+    prompt_cfg = PromptConfig(max_history_turns=max_history_turns, action_mode=action_mode)
     tier_cfg = TIERS[tier]
 
     dataset = _rows(tier, list(TRAIN_SEEDS)[:num_train_episodes], sim_cfg, prompt_cfg)

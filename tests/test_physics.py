@@ -234,3 +234,52 @@ def test_hard_wind_reading_is_noisy_but_does_not_change_physics():
         s1.observe_wind()  # only s1 reads the sensor
         assert s1.step_interval(0.6, 0.0).state == s2.step_interval(0.6, 0.0).state
     assert s1.observe_wind() != s1.wind.value
+
+
+def test_tilt_autopilot_reaches_target_and_holds():
+    from rocketland.config import EASY, SimConfig
+    from rocketland.sim import RocketSim
+    from rocketland.tiers import InitialConditions
+
+    cfg = SimConfig()
+    ic = InitialConditions(
+        x=0.0,
+        z=1500.0,
+        vx=0.0,
+        vz=0.0,
+        theta=0.0,
+        omega=0.0,
+        fuel=cfg.fuel_capacity,
+        wind_mean=0.0,
+        dry_mass=cfg.dry_mass,
+        T_max=cfg.T_max,
+    )
+    sim = RocketSim(cfg, EASY, seed=0)
+    sim.reset(ic)
+    for _ in range(3):
+        sim.step_interval(0.45, target_tilt_deg=10.0)
+    assert abs(math.degrees(sim.theta) - 10.0) < 1.0
+    assert abs(math.degrees(sim.omega)) < 2.0
+    # back to upright, also settles
+    for _ in range(3):
+        sim.step_interval(0.45, target_tilt_deg=0.0)
+    assert abs(math.degrees(sim.theta)) < 1.0
+    # overshoot stays small along the way
+    sim.reset(ic)
+    peak = 0.0
+    for _ in range(4):
+        res = sim.step_interval(0.45, target_tilt_deg=10.0)
+        peak = max(peak, max(math.degrees(s.theta) for s in res.trace))
+    assert peak < 12.0
+
+
+def test_tilt_target_is_clamped_and_gimbal_logged():
+    from rocketland.config import EASY, SimConfig
+    from rocketland.sim import RocketSim
+
+    cfg = SimConfig()
+    sim = RocketSim(cfg, EASY, seed=1)
+    res = sim.step_interval(0.6, target_tilt_deg=90.0)
+    assert res.action.target_tilt_deg == cfg.max_target_tilt_deg
+    assert res.action.clamped
+    assert any(s.gimbal_deg != 0.0 for s in res.trace)

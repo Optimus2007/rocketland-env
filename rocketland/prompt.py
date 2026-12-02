@@ -14,7 +14,7 @@ from rocketland.config import SimConfig, TierConfig
 from rocketland.sim import State
 
 
-def system_prompt(cfg: SimConfig | None = None) -> str:
+def system_prompt(cfg: SimConfig | None = None, action_mode: str = "tilt") -> str:
     c = cfg or SimConfig()
     m_full = c.dry_mass + c.fuel_capacity
     twr_full = c.T_max / (m_full * c.g)
@@ -25,19 +25,48 @@ def system_prompt(cfg: SimConfig | None = None) -> str:
     alpha_per_deg = c.T_max * math.sin(math.radians(1.0)) * c.L_arm / (c.inertia_k * m_full)
     spin_per_deg = math.degrees(alpha_per_deg * c.decision_interval)
     dt = c.decision_interval
+    if action_mode == "tilt":
+        steering = (
+            "* You steer by choosing a target tilt. An autopilot moves the engine nozzle many "
+            "times a second to reach the tilt you ask for, usually within about 2 s. It only "
+            "works while the engine is burning. With the engine off the rocket keeps rotating "
+            "the way it was.\n"
+            "* Leaning right while the engine burns pushes you right, leaning left pushes you "
+            "left. More tilt means more sideways push but less upward push."
+        )
+        lim = c.max_target_tilt_deg
+        steer_control = (
+            f"* tilt_deg: the tilt you want, -{lim:.0f} to +{lim:.0f} degrees. "
+            "Positive means lean right, 0 means upright."
+        )
+        steer_example = '"tilt_deg": -2.0'
+    else:
+        steering = (
+            "* Leaning right while the engine burns pushes you right.\n"
+            "* Gimbal tilts the engine nozzle. Positive gimbal makes the rocket rotate toward "
+            "leaning LEFT (tilt goes down). Negative gimbal makes it lean right. It is very "
+            f"sensitive: at full throttle, 1 degree of gimbal held for one turn adds about "
+            f"{spin_per_deg:.0f} deg/s of spin. Spin keeps going until you stop it with the "
+            "opposite gimbal. Small values like 0.1 to 0.5 degrees are normal."
+        )
+        steer_control = (
+            f"* gimbal_deg: -{c.max_gimbal_deg:.0f} to +{c.max_gimbal_deg:.0f}. "
+            "With the engine off, gimbal does nothing."
+        )
+        steer_example = '"gimbal_deg": -0.3'
     return f"""You are the flight computer of a small rocket coming down to land. Land it on the pad at x = 0, softly and upright.
 
 How the world works
 * 2D. x is horizontal (positive to the right), alt is height above the ground. vz is vertical speed (negative means going down), vx is horizontal speed.
 * tilt is the angle from vertical in degrees, positive means leaning right. spin is how fast the tilt changes, in degrees per second.
 * Gravity is {c.g} m/s². The engine pushes along the rocket's body. At full throttle it gives {twr_full:.1f}x the rocket's weight with a full tank and {twr_dry:.1f}x when nearly empty. Hovering takes about {hover_full:.2f} throttle with a full tank and {hover_dry:.2f} when empty.
-* Leaning right while the engine burns pushes you right. Wind pushes you sideways.
-* Gimbal tilts the engine nozzle. Positive gimbal makes the rocket rotate toward leaning LEFT (tilt goes down). Negative gimbal makes it lean right. It is very sensitive: at full throttle, 1 degree of gimbal held for one turn adds about {spin_per_deg:.0f} deg/s of spin. Spin keeps going until you stop it with the opposite gimbal. Small values like 0.1 to 0.5 degrees are normal.
+* Wind pushes you sideways.
+{steering}
 * Every turn you choose one action and it is held for {dt:.0f} s.
 
 Controls
 * throttle: 0 to 1. 0 means engine off. Any value between 0 and {c.min_throttle} is raised to {c.min_throttle}, the engine can't run lower.
-* gimbal_deg: -{c.max_gimbal_deg:.0f} to +{c.max_gimbal_deg:.0f}. With the engine off, gimbal does nothing.
+{steer_control}
 * Fuel burns faster at higher throttle. When it runs out the engine stops.
 
 A landing succeeds if, at the moment of touchdown, all of these hold
@@ -51,7 +80,7 @@ Before each action, predict the altitude (alt_m) and vertical speed (vz_mps) the
 
 Reply format
 Think briefly, about 150 tokens or fewer. Then end your reply with exactly one JSON object and nothing after it:
-{{"predict": {{"alt_m": 280.0, "vz_mps": -30.0, "confidence": 0.7}}, "throttle": 0.8, "gimbal_deg": -0.3}}
+{{"predict": {{"alt_m": 280.0, "vz_mps": -30.0, "confidence": 0.7}}, "throttle": 0.8, {steer_example}}}
 If the JSON is missing or broken, the engine is off for that turn."""
 
 
@@ -109,13 +138,20 @@ def format_observation(
     return "\n".join(lines)
 
 
-def summary_line(state: State, throttle: float, gimbal_deg: float, format_ok: bool) -> str:
+def summary_line(
+    state: State,
+    throttle: float,
+    gimbal_deg: float,
+    format_ok: bool,
+    target_tilt_deg: float | None = None,
+) -> str:
     """One line for an old turn: the state you saw and what you did."""
-    act = (
-        f"throttle {throttle:.2f}, gimbal {gimbal_deg:+.2f}"
-        if format_ok
-        else "bad JSON, engine off"
-    )
+    if not format_ok:
+        act = "bad JSON, engine off"
+    elif target_tilt_deg is not None:
+        act = f"throttle {throttle:.2f}, tilt target {target_tilt_deg:+.1f}"
+    else:
+        act = f"throttle {throttle:.2f}, gimbal {gimbal_deg:+.2f}"
     return (
         f"T+{state.t:.0f}s alt {state.z:.0f} m, x {state.x:.0f} m, vz {state.vz:.1f}, "
         f"vx {state.vx:.1f}, tilt {math.degrees(state.theta):.1f}° -> {act}"

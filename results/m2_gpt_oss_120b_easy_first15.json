@@ -145,5 +145,6 @@
       "format_error_rate": 0.005128205128205128,
       "total_clamps": 0
     }
-  }
+  },
+  "action_mode": "gimbal"
 }

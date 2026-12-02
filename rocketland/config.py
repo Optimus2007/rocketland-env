@@ -46,6 +46,14 @@ class SimConfig:
     oob_z: float = 2000.0  # m
     oob_theta_deg: float = 90.0
 
+    # tilt autopilot, used when the policy asks for a target tilt instead of a gimbal angle.
+    # A PD loop on tilt and spin that runs every physics step (20 Hz), like the attitude loop
+    # of a real lander. It only knows the nominal mass and thrust. With these gains it
+    # settles in about 2 s with little overshoot.
+    autopilot_kp: float = 4.0  # 1/s^2
+    autopilot_kd: float = 3.6  # 1/s
+    max_target_tilt_deg: float = 30.0
+
     # prediction tolerance used for a "hit" (SPEC 5.3)
     pred_tol_alt: float = 10.0  # m
     pred_tol_vz: float = 2.0  # m/s
@@ -154,6 +162,16 @@ class RewardConfig:
         return self.w_landing + self.w_fuel + self.w_prediction + self.w_calibration
 
 
+ACTION_MODES = ("tilt", "gimbal")
+
+
 @dataclass(frozen=True)
 class PromptConfig:
     max_history_turns: int = 6  # older turns are squashed to one line each (SPEC 5.2)
+    # "tilt": the model asks for a target tilt and the autopilot steers (default).
+    # "gimbal": the model sets the engine gimbal directly, the expert mode.
+    action_mode: str = "tilt"
+
+    def __post_init__(self) -> None:
+        if self.action_mode not in ACTION_MODES:
+            raise ValueError(f"action_mode must be one of {ACTION_MODES}")

@@ -1,6 +1,6 @@
 # rocketland-env
 
-Land a 2D rocket with a language model as the flight computer. Every turn the model reads the telemetry as text, predicts where the rocket will be one second later and how sure it is, then sets throttle and gimbal. A deterministic physics simulator grades the landing, so the reward can't be talked into anything.
+Land a 2D rocket with a language model as the flight computer. Every turn the model reads the telemetry as text, predicts where the rocket will be one second later and how sure it is, then sets throttle and the tilt it wants. A deterministic physics simulator grades the landing, so the reward can't be talked into anything.
 
 It measures two things at once: control (can the model land?) and world modelling (does it understand the physics well enough to predict its own next state, and does it know when it's unsure?).
 
@@ -21,6 +21,7 @@ vf-eval rocketland-env -m <model> -b <base_url> -k <API_KEY_ENV> -n 20 -a '{"tie
 | `num_train_episodes` | 1000 | training rows, from train seeds 0 to 9999 |
 | `num_eval_episodes` | 200 | eval rows, from the fixed eval seeds 100000 to 100199 |
 | `max_history_turns` | 6 | recent turns kept in full, older ones squashed to one line each |
+| `action_mode` | `"tilt"` | `tilt`: the model asks for a target tilt and an autopilot moves the gimbal 20 times a second. `gimbal`: the model sets the gimbal directly, much harder |
 
 Each row is one seeded episode. The episode ends on touchdown, out of bounds, or the tier's turn limit (30, 40 or 50).
 
@@ -41,7 +42,7 @@ On hard the wind reading is noisy, and the rocket's mass and thrust are secretly
 Anything, as long as it ends with one JSON object:
 
 ```json
-{"predict": {"alt_m": 280.0, "vz_mps": -30.0, "confidence": 0.7}, "throttle": 0.8, "gimbal_deg": -0.3}
+{"predict": {"alt_m": 280.0, "vz_mps": -30.0, "confidence": 0.7}, "throttle": 0.8, "tilt_deg": -2.0}
 ```
 
 `confidence` is the probability that both predictions land within 10 m and 2 m/s. Missing or broken JSON means the engine is off for that second. Out of range values are clamped.
@@ -61,4 +62,4 @@ Logged metrics: `success`, `format_error_rate`, `n_clamps`, `powered_turns`, `nu
 
 ## Baselines
 
-Scripted controller on 200 eval seeds per tier: easy 100%, medium 97.5%, hard 45.5% success. Random: 0% on every tier. LLM numbers are in the repo README.
+Scripted controller on 200 eval seeds per tier, gimbal mode: easy 100%, medium 97.5%, hard 45.5%. Tilt mode: 100%, 98.5%, 50.5%. Random: 0% on every tier. LLM numbers are in the repo README.

@@ -28,6 +28,8 @@ ROOT = Path(__file__).resolve().parents[1]
 def make_policy(name: str, seed: int):
     if name == "pd":
         return PDController()
+    if name == "pd_tilt":
+        return PDController(tilt_mode=True)
     if name == "random":
         return RandomPolicy(seed)
     raise ValueError(f"unknown policy {name}")
@@ -35,7 +37,7 @@ def make_policy(name: str, seed: int):
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--policy", choices=["pd", "random"], required=True)
+    ap.add_argument("--policy", choices=["pd", "pd_tilt", "random"], required=True)
     ap.add_argument("--tiers", nargs="+", default=list(TIERS))
     ap.add_argument("--seeds", choices=["eval", "train"], default="eval")
     ap.add_argument("--n", type=int, default=None, help="only the first n seeds")

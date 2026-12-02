@@ -22,7 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from rocketland.config import EVAL_SEEDS, TIERS, TierConfig
+from rocketland.config import ACTION_MODES, EVAL_SEEDS, TIERS, PromptConfig, TierConfig
 from rocketland.episode import EpisodeResult, run_episode
 from rocketland.logging_utils import EpisodeLogger, episode_path
 from rocketland.stats import summarise
@@ -201,7 +201,14 @@ def strip_thinking(text: str) -> str:
     return re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL).strip() or text
 
 
-def run_one(client: ChatClient, tier: TierConfig, seed: int, run_dir: Path, sample: int):
+def run_one(
+    client: ChatClient,
+    tier: TierConfig,
+    seed: int,
+    run_dir: Path,
+    sample: int,
+    action_mode: str = "tilt",
+):
     turn_counter = {"n": 0}
 
     def complete(messages: Messages) -> str:
@@ -214,7 +221,8 @@ def run_one(client: ChatClient, tier: TierConfig, seed: int, run_dir: Path, samp
         return Reply(cleaned, reasoning)
 
     logger = EpisodeLogger(episode_path(run_dir, tier.name, seed), model=client.model)
-    return run_episode(LLMPolicy(complete, tier), tier, seed, logger=logger)
+    policy = LLMPolicy(complete, tier, prompt_cfg=PromptConfig(action_mode=action_mode))
+    return run_episode(policy, tier, seed, logger=logger)
 
 
 def safe_name(model: str) -> str:
@@ -238,6 +246,12 @@ def main() -> None:
     ap.add_argument("--price-out", type=float, default=0.0, help="$ per 1M completion tokens")
     ap.add_argument("--run-name", default=None)
     ap.add_argument("--extra-body", default=None, help="JSON merged into each request")
+    ap.add_argument(
+        "--action-mode",
+        choices=list(ACTION_MODES),
+        default="tilt",
+        help="tilt: model picks a target tilt (default). gimbal: model sets the gimbal",
+    )
     args = ap.parse_args()
 
     api_key = os.environ.get(args.api_key_env)
@@ -260,12 +274,17 @@ def main() -> None:
             limiter,
             extra_body=extra,
         )
-        run_name = args.run_name or f"m2_{safe_name(model)}_{args.tier}_t{args.temperature:g}"
+        mode_tag = "" if args.action_mode == "tilt" else f"_{args.action_mode}"
+        run_name = args.run_name or (
+            f"m2_{safe_name(model)}_{args.tier}_t{args.temperature:g}{mode_tag}"
+        )
         run_dir = ROOT / "runs" / run_name
         t0 = time.time()
         results: list[EpisodeResult] = []
         with ThreadPoolExecutor(max_workers=args.concurrency) as pool:
-            futures = [pool.submit(run_one, client, tier, s, run_dir, 0) for s in seeds]
+            futures = [
+                pool.submit(run_one, client, tier, s, run_dir, 0, args.action_mode) for s in seeds
+            ]
             for f in futures:
                 r = f.result()
                 results.append(r)
@@ -280,6 +299,7 @@ def main() -> None:
             "model": model,
             "base_url": args.base_url,
             "temperature": args.temperature,
+            "action_mode": args.action_mode,
             "max_tokens": args.max_tokens,
             "seed_set": "eval",
             "seeds": [seeds[0], seeds[-1]],

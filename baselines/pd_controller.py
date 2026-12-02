@@ -73,8 +73,10 @@ def _clip(v: float, lo: float, hi: float) -> float:
 
 
 class PDController:
-    def __init__(self, params: PDParams | None = None) -> None:
+    def __init__(self, params: PDParams | None = None, tilt_mode: bool = False) -> None:
+        """``tilt_mode``: output a target tilt for the sim's autopilot instead of a gimbal."""
         self.p = params or PDParams()
+        self.tilt_mode = tilt_mode
         self.thrust_scale = 1.0
         self.wind_measured: float | None = None
 
@@ -186,6 +188,16 @@ class PDController:
             # near the ground, keep the engine lit so attitude stays under control
             throttle = 0.0 if s.z > p.coast_min_alt else cfg.min_throttle
         throttle = min(throttle, 1.0)
+
+        if self.tilt_mode:
+            tilt_deg = math.degrees(phi)
+            nxt = inp.oracle(throttle, 0.0, tilt_deg)
+            return PolicyOutput(
+                throttle=throttle,
+                gimbal_deg=0.0,
+                target_tilt_deg=tilt_deg,
+                prediction=Prediction(alt_m=nxt.z, vz_mps=nxt.vz, confidence=p.confidence),
+            )
 
         gimbal_deg = 0.0
         if throttle > 0.0:

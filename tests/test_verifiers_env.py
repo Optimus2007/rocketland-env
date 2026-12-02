@@ -68,7 +68,9 @@ def _rollout(env, row, broken_every=0):
 
 @pytest.fixture(scope="module")
 def env():
-    return rocketland_env.load_environment(tier="easy", num_train_episodes=2, num_eval_episodes=3)
+    return rocketland_env.load_environment(
+        tier="easy", num_train_episodes=2, num_eval_episodes=3, action_mode="gimbal"
+    )
 
 
 def test_dataset_rows(env):

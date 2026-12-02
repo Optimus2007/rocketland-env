@@ -39,10 +39,10 @@ class Reply(str):
         return obj
 
 
-def feedback_from(rec: TurnRecord, cfg: SimConfig) -> Feedback:
+def feedback_from(rec: TurnRecord, cfg: SimConfig, mode: str = "tilt") -> Feedback:
     out = rec.output
     if not out.format_ok:
-        return Feedback(format_ok=False, error=parse_action(out.reply, cfg).error)
+        return Feedback(format_ok=False, error=parse_action(out.reply, cfg, mode).error)
     pred = out.prediction
     return Feedback(
         format_ok=True,
@@ -64,11 +64,12 @@ class TextInterface:
         self.tier = tier
         self.cfg = cfg or SimConfig()
         self.prompt_cfg = prompt_cfg or PromptConfig()
-        self.system = system_prompt(self.cfg)
+        self.mode = self.prompt_cfg.action_mode
+        self.system = system_prompt(self.cfg, self.mode)
         self.past: list[PastTurn] = []
 
     def observation(self, inp: PolicyInput) -> str:
-        fb = feedback_from(inp.history[-1], self.cfg) if inp.history else None
+        fb = feedback_from(inp.history[-1], self.cfg, self.mode) if inp.history else None
         return format_observation(inp.state, inp.wind_obs, self.tier, self.cfg, fb)
 
     def messages(self, observation: str) -> Messages:
@@ -77,7 +78,7 @@ class TextInterface:
         )
 
     def to_output(self, reply: str, observation: str) -> PolicyOutput:
-        p = parse_action(reply, self.cfg)
+        p = parse_action(reply, self.cfg, self.mode)
         pred = None
         if p.format_ok:
             assert p.alt_m is not None and p.vz_mps is not None and p.confidence is not None
@@ -91,6 +92,7 @@ class TextInterface:
             observation=observation,
             clamped_fields=p.clamped,
             reasoning=getattr(reply, "reasoning", None),
+            target_tilt_deg=p.tilt_deg,
         )
 
     def remember(self, rec: TurnRecord) -> None:
@@ -100,7 +102,11 @@ class TextInterface:
                 observation=out.observation or "",
                 reply=str(out.reply or ""),
                 summary=summary_line(
-                    rec.state, rec.applied_throttle, rec.applied_gimbal_deg, out.format_ok
+                    rec.state,
+                    rec.applied_throttle,
+                    rec.applied_gimbal_deg,
+                    out.format_ok,
+                    out.target_tilt_deg,
                 ),
             )
         )

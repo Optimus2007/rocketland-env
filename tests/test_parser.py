@@ -96,3 +96,14 @@ def test_integers_are_fine():
         '{"predict": {"alt_m": 280, "vz_mps": -30, "confidence": 1}, "throttle": 1, "gimbal_deg": 0}'
     )
     assert p.format_ok and p.throttle == 1.0
+
+
+def test_tilt_mode_needs_tilt_deg():
+    good = (
+        '{"predict": {"alt_m": 1, "vz_mps": 2, "confidence": 0.5}, "throttle": 0.5, "tilt_deg": 45}'
+    )
+    p = parse_action(good, mode="tilt")
+    assert p.format_ok and p.tilt_deg == 30.0 and "tilt_deg" in p.clamped and p.gimbal_deg == 0.0
+    gim = good.replace("tilt_deg", "gimbal_deg")
+    assert not parse_action(gim, mode="tilt").format_ok
+    assert parse_action(gim, mode="gimbal").format_ok

@@ -65,10 +65,14 @@ class AppliedAction:
     throttle_clamped: bool  # outside [0, 1]
     throttle_snapped: bool  # raised to min_throttle
     gimbal_clamped: bool
+    # set when the policy asked for a tilt and the autopilot steered
+    target_tilt_deg: float | None = None
+    requested_target_tilt_deg: float | None = None
+    target_tilt_clamped: bool = False
 
     @property
     def clamped(self) -> bool:
-        return self.throttle_clamped or self.gimbal_clamped
+        return self.throttle_clamped or self.gimbal_clamped or self.target_tilt_clamped
 
 
 @dataclass(frozen=True)
@@ -107,9 +111,17 @@ def is_success(cfg: SimConfig, td: Touchdown) -> bool:
     )
 
 
-def clamp_action(cfg: SimConfig, throttle: float, gimbal_deg: float) -> AppliedAction:
+def clamp_action(
+    cfg: SimConfig, throttle: float, gimbal_deg: float, target_tilt_deg: float | None = None
+) -> AppliedAction:
     if not (math.isfinite(throttle) and math.isfinite(gimbal_deg)):
         raise ValueError(f"non finite action: throttle={throttle}, gimbal_deg={gimbal_deg}")
+    tilt = None
+    if target_tilt_deg is not None:
+        if not math.isfinite(target_tilt_deg):
+            raise ValueError(f"non finite target tilt: {target_tilt_deg}")
+        tlim = cfg.max_target_tilt_deg
+        tilt = min(max(target_tilt_deg, -tlim), tlim)
     thr = min(max(throttle, 0.0), 1.0)
     throttle_clamped = thr != throttle
     throttle_snapped = 0.0 < thr < cfg.min_throttle
@@ -125,7 +137,27 @@ def clamp_action(cfg: SimConfig, throttle: float, gimbal_deg: float) -> AppliedA
         throttle_clamped=throttle_clamped,
         throttle_snapped=throttle_snapped,
         gimbal_clamped=gim != gimbal_deg,
+        target_tilt_deg=tilt,
+        requested_target_tilt_deg=None if target_tilt_deg is None else float(target_tilt_deg),
+        target_tilt_clamped=tilt is not None and tilt != target_tilt_deg,
     )
+
+
+def autopilot_gimbal_deg(
+    cfg: SimConfig, theta: float, omega: float, target_tilt_deg: float, throttle: float, fuel: float
+) -> float:
+    """Gimbal that drives tilt toward the target. Uses nominal mass and thrust only."""
+    if throttle <= 0.0 or fuel <= 0.0:
+        return 0.0
+    err = math.radians(target_tilt_deg) - theta
+    alpha_des = cfg.autopilot_kp * err - cfg.autopilot_kd * omega
+    m = cfg.dry_mass + fuel
+    thrust = throttle * cfg.T_max
+    # alpha = -thrust * sin(gimbal) * L_arm / (inertia_k * m)
+    s = -alpha_des * cfg.inertia_k * m / (thrust * cfg.L_arm)
+    s = max(-1.0, min(1.0, s))
+    lim = cfg.max_gimbal_deg
+    return max(-lim, min(lim, math.degrees(math.asin(s))))
 
 
 class RocketSim:
@@ -181,15 +213,27 @@ class RocketSim:
 
     # dynamics
 
-    def step_interval(self, throttle: float, gimbal_deg: float) -> StepResult:
-        """Hold one action for ``decision_interval`` seconds of physics."""
+    def step_interval(
+        self, throttle: float, gimbal_deg: float = 0.0, target_tilt_deg: float | None = None
+    ) -> StepResult:
+        """Hold one action for ``decision_interval`` seconds of physics.
+
+        With ``target_tilt_deg`` the gimbal argument is ignored and the autopilot picks the
+        gimbal every physics step to steer toward that tilt.
+        """
         if self.done:
             raise RuntimeError("episode is over, call reset()")
-        act = clamp_action(self.cfg, throttle, gimbal_deg)
-        gimbal_rad = math.radians(act.gimbal_deg)
+        act = clamp_action(self.cfg, throttle, gimbal_deg, target_tilt_deg)
         trace: list[TraceStep] = []
         for _ in range(self.cfg.steps_per_interval):
             wind_used = self.wind.value
+            if act.target_tilt_deg is not None:
+                step_gimbal = autopilot_gimbal_deg(
+                    self.cfg, self.theta, self.omega, act.target_tilt_deg, act.throttle, self.fuel
+                )
+            else:
+                step_gimbal = act.gimbal_deg
+            gimbal_rad = math.radians(step_gimbal)
             self._physics_step(act.throttle, gimbal_rad)
             trace.append(
                 TraceStep(
@@ -202,7 +246,7 @@ class RocketSim:
                     omega=self.omega,
                     fuel=self.fuel,
                     throttle=act.throttle,
-                    gimbal_deg=act.gimbal_deg,
+                    gimbal_deg=step_gimbal,
                     wind=wind_used,
                 )
             )

@@ -14,16 +14,21 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 START, END = "<!-- results:start -->", "<!-- results:end -->"
-ORDER = {"random": 0, "pd": 1}
+ORDER = {"random": 0, "pd": 1, "pd_tilt": 2}
 
 
 def _label(d: dict) -> str:
     if d.get("policy") == "pd":
-        return "scripted controller"
+        return "scripted controller (gimbal)"
+    if d.get("policy") == "pd_tilt":
+        return "scripted controller (tilt)"
     if d.get("policy") == "random":
         return "random"
     t = d.get("temperature")
-    return f"{d.get('model', d['run_name'])} (T={t:g})" if t is not None else d.get("model", "?")
+    name = d.get("model", d["run_name"])
+    # runs from before the tilt autopilot existed set the gimbal directly
+    mode = d.get("action_mode", "gimbal")
+    return f"{name} ({mode}, T={t:g})" if t is not None else f"{name} ({mode})"
 
 
 def _pct(x: float) -> str:

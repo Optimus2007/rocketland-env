@@ -7,11 +7,17 @@ from rocketland.sim import State
 
 def test_system_prompt_has_the_required_facts():
     cfg = SimConfig()
-    p = system_prompt(cfg)
+    for mode, steer in (("gimbal", "Positive gimbal"), ("tilt", '"tilt_deg"')):
+        _check_prompt(system_prompt(cfg, mode), cfg, steer)
+    assert "gimbal_deg" not in system_prompt(cfg, "tilt")
+    assert "tilt_deg" not in system_prompt(cfg, "gimbal")
+
+
+def _check_prompt(p, cfg, steer):
     for must in (
         "x = 0",
         "positive means leaning right",
-        "Positive gimbal",
+        steer,
         str(cfg.min_throttle),
         "0 means engine off",
         "9.81",
