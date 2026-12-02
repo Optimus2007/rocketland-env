@@ -21,3 +21,7 @@ dist/
 # editors
 .vscode/
 .idea/
+
+# private working notes, kept local
+SPEC.md
+results/x_posts/
