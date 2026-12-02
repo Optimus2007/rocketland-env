@@ -11,6 +11,7 @@ def test_system_prompt_has_the_required_facts():
         _check_prompt(system_prompt(cfg, mode), cfg, steer)
     assert "gimbal_deg" not in system_prompt(cfg, "tilt")
     assert "tilt_deg" not in system_prompt(cfg, "gimbal")
+    assert "30 s (30 turns) to land" in system_prompt(cfg, "tilt", 30)
 
 
 def _check_prompt(p, cfg, steer):

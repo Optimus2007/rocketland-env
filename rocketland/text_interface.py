@@ -65,7 +65,7 @@ class TextInterface:
         self.cfg = cfg or SimConfig()
         self.prompt_cfg = prompt_cfg or PromptConfig()
         self.mode = self.prompt_cfg.action_mode
-        self.system = system_prompt(self.cfg, self.mode)
+        self.system = system_prompt(self.cfg, self.mode, tier.max_turns)
         self.past: list[PastTurn] = []
 
     def observation(self, inp: PolicyInput) -> str:

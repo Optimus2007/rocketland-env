@@ -31,7 +31,7 @@ A system prompt with the physics, units, sign conventions, controls, success cri
 
 ```
 T+12s | alt 312.4 m | x -41.2 m | vz -38.1 m/s | vx 4.3 m/s
-tilt 2.1° | spin 0.4°/s | fuel 61% | wind accel ~ +1.2 m/s²
+tilt 2.1° | spin 0.4°/s | fuel 61% | wind accel ~ +1.2 m/s² | time left 28 s
 last prediction: alt err +6.2 m, vz err -1.1 m/s (you said 70% confident; it was within tolerance)
 ```
 

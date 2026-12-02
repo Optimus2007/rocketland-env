@@ -14,7 +14,9 @@ from rocketland.config import SimConfig, TierConfig
 from rocketland.sim import State
 
 
-def system_prompt(cfg: SimConfig | None = None, action_mode: str = "tilt") -> str:
+def system_prompt(
+    cfg: SimConfig | None = None, action_mode: str = "tilt", max_turns: int | None = None
+) -> str:
     c = cfg or SimConfig()
     m_full = c.dry_mass + c.fuel_capacity
     twr_full = c.T_max / (m_full * c.g)
@@ -25,6 +27,12 @@ def system_prompt(cfg: SimConfig | None = None, action_mode: str = "tilt") -> st
     alpha_per_deg = c.T_max * math.sin(math.radians(1.0)) * c.L_arm / (c.inertia_k * m_full)
     spin_per_deg = math.degrees(alpha_per_deg * c.decision_interval)
     dt = c.decision_interval
+    time_rule = ""
+    if max_turns is not None:
+        time_rule = (
+            f"\nYou have {max_turns * dt:.0f} s ({max_turns} turns) to land. Still in the air "
+            "after that also fails, so don't hover around."
+        )
     if action_mode == "tilt":
         steering = (
             "* You steer by choosing a target tilt. An autopilot moves the engine nozzle many "
@@ -73,7 +81,7 @@ A landing succeeds if, at the moment of touchdown, all of these hold
 * descent speed under {c.success_vz} m/s, horizontal speed under {c.success_vx} m/s
 * within {c.success_x:.0f} m of x = 0
 * tilt under {c.success_theta_deg:.0f} degrees and spin under {c.success_omega_deg:.0f} deg/s
-Anything else on touchdown is a crash. Flying away or tipping over past 90 degrees also fails.
+Anything else on touchdown is a crash. Flying away or tipping over past 90 degrees also fails.{time_rule}
 
 Predictions
 Before each action, predict the altitude (alt_m) and vertical speed (vz_mps) the rocket will have {dt:.0f} s from now, after your action. Also give confidence: your probability, from 0 to 1, that BOTH come out within {c.pred_tol_alt:.0f} m and {c.pred_tol_vz:.0f} m/s of the truth. Predictions are scored for accuracy, and confidence is scored for being honest, so don't always say 1. Predictions never change the physics. Each turn tells you how your last prediction did (error = predicted minus actual).
@@ -117,6 +125,9 @@ def format_observation(
         f"tilt {math.degrees(state.theta):.1f}° | spin {math.degrees(state.omega):.1f}°/s | "
         f"fuel {fuel_pct:.0f}% | wind accel ~ {_signed(wind_obs)} m/s²{wind_note}",
     ]
+    if tier.max_turns:
+        left = max(tier.max_turns * c.decision_interval - state.t, 0.0)
+        lines[1] += f" | time left {left:.0f} s"
     if feedback is not None:
         if not feedback.format_ok:
             lines.append(

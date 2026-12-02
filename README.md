@@ -84,7 +84,7 @@ Each turn the model gets a short text observation:
 
 ```
 T+12s | alt 312.4 m | x -41.2 m | vz -38.1 m/s | vx 4.3 m/s
-tilt 2.1° | spin 0.4°/s | fuel 61% | wind accel ~ +1.2 m/s²
+tilt 2.1° | spin 0.4°/s | fuel 61% | wind accel ~ +1.2 m/s² | time left 28 s
 last prediction: alt err +6.2 m, vz err -1.1 m/s (you said 70% confident; it was within tolerance)
 ```
 
@@ -173,6 +173,7 @@ Hard tops out somewhere around 55% for any controller. To touch down you need le
 
 * **The model picks a target tilt, not a gimbal angle.** The first real model I tried, gpt-oss-120b, set the gimbal directly and tipped the rocket over in 15 out of 15 easy episodes, about 8 seconds in on average. Its altitude predictions were only about 3 m off, so it understood the vertical physics fine. The steering was the problem: when the rocket was already tipping over, it pushed it further 79% of the time (the scripted controller does that 12% of the time, see `analysis/steering.py`). One degree of gimbal held for a second spins the rocket at about 18°/s, which is too twitchy to fly at one decision per second. If every model scores 0%, there's nothing for RL to learn from. With a target tilt the scripted controller still lands 100% / 98.5% / 50.5% on the eval seeds, so the task is no easier at the top end, the controls are just humane. The gimbal mode stays as an expert setting.
 
+* **The model is told about the time limit.** The spec's prompt never mentioned it. Gemini Flash Lite flew a clean, centred, upright descent at 1.5 m/s (it took the 2 m/s touchdown rule as a speed to hold all the way down) and ran out of time 237 m up. The system prompt now states the limit and every observation shows the time left.
 * **Prediction and calibration only count on powered turns.** See the reward section, it closes a free fall prediction hack.
 
 * **Minimum throttle is 0.25, not 0.4.** At 0.4 the engine's lowest setting pushes harder than the rocket weighs, even with a full tank, so it can never hover. With the action held for a whole second, the last few metres became a trap: min throttle carries you back up, engine off drops you 9.8 m/s in one second, and nothing in between works. The scripted controller spent whole episodes bouncing at 2 to 10 m until it timed out. At 0.25 the rocket can hover at every mass from full to empty, which is also what the spec's own hover test assumes.
