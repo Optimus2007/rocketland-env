@@ -134,3 +134,26 @@ TIERS: dict[str, TierConfig] = {t.name: t for t in (EASY, MEDIUM, HARD)}
 # Seeds (SPEC section 6). Train and eval never overlap.
 TRAIN_SEEDS = range(0, 10_000)
 EVAL_SEEDS = range(100_000, 100_200)
+
+
+@dataclass(frozen=True)
+class RewardConfig:
+    """Episode reward weights and scales (SPEC 5.4). Weights must sum to 1."""
+
+    w_landing: float = 0.70
+    w_fuel: float = 0.10
+    w_prediction: float = 0.15
+    w_calibration: float = 0.05
+    crash_credit: float = 0.3  # crash landing score = crash_credit * exp(-impact / crash_scale)
+    crash_scale: float = 10.0  # m/s
+    pred_alt_scale: float = 20.0  # m
+    pred_vz_scale: float = 4.0  # m/s
+
+    @property
+    def total_weight(self) -> float:
+        return self.w_landing + self.w_fuel + self.w_prediction + self.w_calibration
+
+
+@dataclass(frozen=True)
+class PromptConfig:
+    max_history_turns: int = 6  # older turns are squashed to one line each (SPEC 5.2)
