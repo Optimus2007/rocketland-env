@@ -102,7 +102,7 @@ class EpisodeLogger:
                 "type": "turn",
                 "turn": rec.turn,
                 "t": _r(rec.t),
-                "observation": None,  # filled by the text interface in M2
+                "observation": out.observation,
                 "reply": out.reply,
                 "action": {
                     "throttle": action.throttle,
@@ -116,11 +116,12 @@ class EpisodeLogger:
                 "pred_error": {"alt_m": _r(rec.alt_err), "vz_mps": _r(rec.vz_err)},
                 "hit": rec.hit,
                 "format_ok": out.format_ok,
+                "parser_clamped": list(out.clamped_fields),
                 "wind_obs": _r(rec.wind_obs),
             }
         )
 
-    def result(self, res: EpisodeResult) -> None:
+    def result(self, res: EpisodeResult, reward: dict | None = None) -> None:
         td = res.touchdown
         self._write(
             {
@@ -142,7 +143,7 @@ class EpisodeLogger:
                 "fuel_end": _r(res.fuel_end),
                 "n_clamps": res.n_clamps,
                 "format_error_rate": res.format_error_rate,
-                "reward": None,  # reward.py arrives in M2
+                "reward": reward,
             }
         )
 

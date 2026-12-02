@@ -13,7 +13,7 @@ from typing import Protocol
 
 from rocketland.config import SimConfig, TierConfig
 from rocketland.logging_utils import EpisodeLogger
-from rocketland.sim import Outcome, RocketSim, State, StepResult, Touchdown
+from rocketland.sim import Outcome, RocketSim, State, Touchdown
 
 
 @dataclass(frozen=True)
@@ -43,6 +43,8 @@ class PolicyOutput:
     prediction: Prediction | None = None
     reply: str | None = None
     format_ok: bool = True
+    observation: str | None = None  # the text the policy was shown, for the replay log
+    clamped_fields: tuple[str, ...] = ()  # fields the parser had to clamp
 
 
 class Policy(Protocol):
@@ -110,38 +112,57 @@ def score_prediction(
     return alt_err, vz_err, hit
 
 
-def run_episode(
-    policy: Policy,
-    tier: TierConfig,
-    seed: int,
-    cfg: SimConfig | None = None,
-    logger: EpisodeLogger | None = None,
-) -> EpisodeResult:
-    cfg = cfg or SimConfig()
-    sim = RocketSim(cfg, tier, seed)
-    state = sim.state()
-    if logger is not None:
-        logger.header(cfg=cfg, tier=tier, seed=seed, initial=sim.initial)
-        logger.initial_state(state, wind=sim.wind.value)
+class EpisodeStepper:
+    """One episode, advanced one decision at a time.
 
-    records: list[TurnRecord] = []
-    res: StepResult | None = None
-    while not sim.done:
-        wind_obs = sim.observe_wind()
-        inp = PolicyInput(
-            state=state,
-            turn=sim.turn,
-            wind_obs=wind_obs,
-            cfg=cfg,
-            tier=tier,
-            oracle=_make_oracle(sim),
-            history=tuple(records),
+    ``run_episode`` drives it with a Python policy. The Verifiers environment drives it
+    with model replies. Both go through exactly this code.
+    """
+
+    def __init__(
+        self,
+        tier: TierConfig,
+        seed: int,
+        cfg: SimConfig | None = None,
+        logger: EpisodeLogger | None = None,
+    ) -> None:
+        self.cfg = cfg or SimConfig()
+        self.tier = tier
+        self.seed = seed
+        self.sim = RocketSim(self.cfg, tier, seed)
+        self.state = self.sim.state()
+        self.records: list[TurnRecord] = []
+        self.logger = logger
+        self._wind_obs: float | None = None
+        if logger is not None:
+            logger.header(cfg=self.cfg, tier=tier, seed=seed, initial=self.sim.initial)
+            logger.initial_state(self.state, wind=self.sim.wind.value)
+
+    @property
+    def done(self) -> bool:
+        return self.sim.done
+
+    def policy_input(self) -> PolicyInput:
+        """What the policy sees this turn. Reads the wind sensor once per turn."""
+        if self._wind_obs is None:
+            self._wind_obs = self.sim.observe_wind()
+        return PolicyInput(
+            state=self.state,
+            turn=self.sim.turn,
+            wind_obs=self._wind_obs,
+            cfg=self.cfg,
+            tier=self.tier,
+            oracle=_make_oracle(self.sim),
+            history=tuple(self.records),
         )
-        out = policy(inp)
-        res = sim.step_interval(out.throttle, out.gimbal_deg)
-        alt_err, vz_err, hit = score_prediction(cfg, out.prediction, res.state)
+
+    def apply(self, out: PolicyOutput) -> TurnRecord:
+        inp_turn, state = self.sim.turn, self.state
+        wind_obs = self.policy_input().wind_obs
+        res = self.sim.step_interval(out.throttle, out.gimbal_deg)
+        alt_err, vz_err, hit = score_prediction(self.cfg, out.prediction, res.state)
         rec = TurnRecord(
-            turn=inp.turn,
+            turn=inp_turn,
             t=state.t,
             state=state,
             wind_obs=wind_obs,
@@ -150,28 +171,53 @@ def run_episode(
             alt_err=alt_err,
             vz_err=vz_err,
             hit=hit,
-            clamped=res.action.clamped,
+            clamped=res.action.clamped or bool(out.clamped_fields),
             applied_throttle=res.action.throttle,
             applied_gimbal_deg=res.action.gimbal_deg,
         )
-        records.append(rec)
-        if logger is not None:
-            logger.steps(res.trace)
-            logger.turn(rec, res.action)
-        state = res.state
+        self.records.append(rec)
+        if self.logger is not None:
+            self.logger.steps(res.trace)
+            self.logger.turn(rec, res.action)
+        self.state = res.state
+        self._wind_obs = None
+        return rec
 
-    assert sim.outcome is not None
-    result = EpisodeResult(
-        tier=tier.name,
-        seed=seed,
-        outcome=sim.outcome,
-        touchdown=sim.touchdown,
-        turns=sim.turn,
-        fuel_start=sim.initial.fuel,
-        fuel_end=sim.fuel,
-        turn_records=records,
-    )
+    def result(self) -> EpisodeResult:
+        sim = self.sim
+        assert sim.outcome is not None, "episode not finished"
+        return EpisodeResult(
+            tier=self.tier.name,
+            seed=self.seed,
+            outcome=sim.outcome,
+            touchdown=sim.touchdown,
+            turns=sim.turn,
+            fuel_start=sim.initial.fuel,
+            fuel_end=sim.fuel,
+            turn_records=self.records,
+        )
+
+    def finish(self, reward: dict | None = None) -> EpisodeResult:
+        result = self.result()
+        if self.logger is not None:
+            self.logger.result(result, reward=reward)
+            self.logger.close()
+        return result
+
+
+def run_episode(
+    policy: Policy,
+    tier: TierConfig,
+    seed: int,
+    cfg: SimConfig | None = None,
+    logger: EpisodeLogger | None = None,
+) -> EpisodeResult:
+    stepper = EpisodeStepper(tier, seed, cfg=cfg, logger=logger)
+    while not stepper.done:
+        stepper.apply(policy(stepper.policy_input()))
+    reward = None
     if logger is not None:
-        logger.result(result)
-        logger.close()
-    return result
+        from rocketland.reward import compute_reward  # local import, reward imports episode
+
+        reward = compute_reward(stepper.result()).to_dict()
+    return stepper.finish(reward=reward)
