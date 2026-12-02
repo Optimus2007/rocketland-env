@@ -1,0 +1,67 @@
+{
+  "run_name": "m1_pd_eval",
+  "policy": "pd",
+  "seed_set": "eval",
+  "seeds": [
+    100000,
+    100199
+  ],
+  "tiers": {
+    "easy": {
+      "n_episodes": 200,
+      "success_rate": 1.0,
+      "success_rate_ci95": [
+        1.0,
+        1.0
+      ],
+      "outcomes": {
+        "success": 200
+      },
+      "mean_touchdown_speed": 0.9849040000379944,
+      "mean_fuel_used_kg": 101.00421125795796,
+      "mean_turns": 16.235,
+      "mean_abs_alt_err": 0.0,
+      "mean_abs_vz_err": 0.0,
+      "prediction_hit_rate": 1.0,
+      "total_clamps": 0
+    },
+    "medium": {
+      "n_episodes": 200,
+      "success_rate": 0.975,
+      "success_rate_ci95": [
+        0.95,
+        0.995
+      ],
+      "outcomes": {
+        "success": 195,
+        "crash": 5
+      },
+      "mean_touchdown_speed": 1.0706770338788545,
+      "mean_fuel_used_kg": 132.2310283601083,
+      "mean_turns": 22.365,
+      "mean_abs_alt_err": 0.0,
+      "mean_abs_vz_err": 0.0,
+      "prediction_hit_rate": 1.0,
+      "total_clamps": 0
+    },
+    "hard": {
+      "n_episodes": 200,
+      "success_rate": 0.455,
+      "success_rate_ci95": [
+        0.385,
+        0.52
+      ],
+      "outcomes": {
+        "crash": 109,
+        "success": 91
+      },
+      "mean_touchdown_speed": 2.0483942331528424,
+      "mean_fuel_used_kg": 155.70783572420453,
+      "mean_turns": 28.45,
+      "mean_abs_alt_err": 0.0,
+      "mean_abs_vz_err": 0.0,
+      "prediction_hit_rate": 1.0,
+      "total_clamps": 0
+    }
+  }
+}
