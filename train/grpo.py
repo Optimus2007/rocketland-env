@@ -54,7 +54,7 @@ class GRPOConfig:
     save_every: int = 10
     grad_clip: float = 1.0
     seed: int = 0
-    vllm_memory: float = 0.35
+    vllm_memory: float = 0.0  # 0 = pick: 0.85 with a second GPU for training, else 0.5
     dtype: str = "bfloat16"  # float16 on a T4
     max_model_len: int = 4096
 
@@ -118,6 +118,10 @@ class Trainer:
         torch.manual_seed(cfg.seed)
         self.rng = random.Random(cfg.seed)
         dtype = getattr(torch, cfg.dtype)
+        # With two GPUs (Kaggle gives two T4s) vLLM gets the first and training the second.
+        two_gpus = torch.cuda.device_count() > 1
+        self.device = "cuda:1" if two_gpus else "cuda:0"
+        vllm_memory = cfg.vllm_memory or (0.85 if two_gpus else 0.5)
 
         # vLLM first, so it claims its share of the GPU before training allocates
         self.llm = LLM(
@@ -126,15 +130,16 @@ class Trainer:
             max_lora_rank=cfg.lora_rank,
             max_loras=1,
             max_model_len=cfg.max_model_len,
-            gpu_memory_utilization=cfg.vllm_memory,
+            gpu_memory_utilization=vllm_memory,
             dtype=cfg.dtype,
             seed=cfg.seed,
+            enforce_eager=not two_gpus,  # CUDA graphs cost memory we don't have on one GPU
         )
         self.sampling = SamplingParams(
             temperature=cfg.temperature, max_tokens=cfg.max_new_tokens, seed=cfg.seed
         )
         self.tokenizer = AutoTokenizer.from_pretrained(cfg.model)
-        base = AutoModelForCausalLM.from_pretrained(cfg.model, torch_dtype=dtype).to("cuda")
+        base = AutoModelForCausalLM.from_pretrained(cfg.model, torch_dtype=dtype).to(self.device)
         base.gradient_checkpointing_enable()
         base.enable_input_require_grads()
         lora = LoraConfig(
@@ -200,7 +205,7 @@ class Trainer:
         total_loss = 0.0
         autocast = torch.autocast("cuda", dtype=getattr(torch, self.cfg.dtype))
         for s in samples:
-            ids = torch.tensor([s.prompt_ids + s.completion_ids], device="cuda")
+            ids = torch.tensor([s.prompt_ids + s.completion_ids], device=self.device)
             k = len(s.completion_ids)
             with autocast:
                 # only the logits we need: the positions that predict the reply tokens
