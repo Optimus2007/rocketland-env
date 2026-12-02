@@ -1,7 +1,7 @@
 [project]
-name = "rocketland-env"
+name = "rocketland"
 version = "0.1.0"
-description = "A multi-turn RL environment where an LLM flies a rocket's powered descent and predicts its own next state."
+description = "2D rocket landing simulator, baselines and LLM text interface behind the RocketLand environment."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
@@ -13,6 +13,10 @@ dependencies = [
 
 [project.optional-dependencies]
 viz = ["rerun-sdk>=0.20"]
+llm = [
+    "openai>=3.62.2",
+    "verifiers>=0.3.1",
+]
 
 [dependency-groups]
 dev = [
@@ -41,3 +45,7 @@ addopts = "-ra"
 markers = [
     "slow: long running checks such as the PD controller acceptance run (skip with -m 'not slow')",
 ]
+
+[tool.ruff.lint.per-file-ignores]
+"rocketland/prompt.py" = ["E501"]  # the system prompt is prose, wrapping it would change the text
+"tests/*" = ["E501"]  # long JSON literals read better on one line

@@ -1,0 +1,271 @@
+"""Evaluate models behind any OpenAI compatible endpoint (SPEC section 7.3).
+
+    export OPENROUTER_API_KEY=...
+    uv run python -m baselines.eval_api --base-url https://openrouter.ai/api/v1 \\
+        --api-key-env OPENROUTER_API_KEY --model some/model --tier easy --n 20
+
+Every response is cached on disk (runs/api_cache), keyed by endpoint, model, sampling
+settings and the exact messages, so rerunning an eval costs nothing. Replays go to
+runs/<run_name>/episodes and the summary to results/<run_name>.json.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from rocketland.config import EVAL_SEEDS, TIERS, TierConfig
+from rocketland.episode import EpisodeResult, run_episode
+from rocketland.logging_utils import EpisodeLogger, episode_path
+from rocketland.stats import summarise
+from rocketland.text_interface import LLMPolicy, Messages
+
+ROOT = Path(__file__).resolve().parents[1]
+CACHE_DIR = ROOT / "runs" / "api_cache"
+
+
+@dataclass
+class Usage:
+    calls: int = 0
+    cached: int = 0
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    errors: int = 0
+    lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+
+    def add(self, prompt: int, completion: int, cached: bool) -> None:
+        with self.lock:
+            self.calls += 1
+            self.cached += int(cached)
+            self.prompt_tokens += prompt
+            self.completion_tokens += completion
+
+
+class RateLimiter:
+    """At most ``rpm`` requests per minute across threads (free tiers need this)."""
+
+    def __init__(self, rpm: float | None) -> None:
+        self.interval = 60.0 / rpm if rpm else 0.0
+        self.next_time = 0.0
+        self.lock = threading.Lock()
+
+    def wait(self) -> None:
+        if not self.interval:
+            return
+        with self.lock:
+            now = time.monotonic()
+            start = max(now, self.next_time)
+            self.next_time = start + self.interval
+        time.sleep(max(0.0, start - now))
+
+
+class ChatClient:
+    def __init__(
+        self,
+        base_url: str,
+        api_key: str,
+        model: str,
+        temperature: float,
+        max_tokens: int,
+        usage: Usage,
+        limiter: RateLimiter,
+        max_retries: int = 8,
+        extra_body: dict | None = None,
+    ) -> None:
+        from openai import OpenAI  # optional dependency, the llm extra
+
+        self.client = OpenAI(base_url=base_url, api_key=api_key, timeout=120.0, max_retries=0)
+        self.base_url = base_url
+        self.model = model
+        self.temperature = temperature
+        self.max_tokens = max_tokens
+        self.usage = usage
+        self.limiter = limiter
+        self.max_retries = max_retries
+        self.extra_body = extra_body or {}
+
+    def _key(self, messages: Messages, salt: str) -> str:
+        blob = json.dumps(
+            [
+                self.base_url,
+                self.model,
+                self.temperature,
+                self.max_tokens,
+                self.extra_body,
+                salt,
+                messages,
+            ],
+            sort_keys=True,
+        )
+        return hashlib.sha256(blob.encode()).hexdigest()
+
+    def complete(self, messages: Messages, salt: str = "") -> str:
+        key = self._key(messages, salt)
+        path = CACHE_DIR / key[:2] / f"{key}.json"
+        if path.exists():
+            data = json.loads(path.read_text())
+            self.usage.add(data.get("prompt_tokens", 0), data.get("completion_tokens", 0), True)
+            return data["text"]
+
+        delay = 2.0
+        for attempt in range(self.max_retries + 1):
+            self.limiter.wait()
+            try:
+                resp = self.client.chat.completions.create(
+                    model=self.model,
+                    messages=messages,  # type: ignore[arg-type]
+                    temperature=self.temperature,
+                    max_tokens=self.max_tokens,
+                    extra_body=self.extra_body or None,
+                )
+                break
+            except Exception as e:  # rate limits, timeouts, 5xx
+                status = getattr(e, "status_code", None)
+                if status is not None and 400 <= status < 500 and status not in (408, 409, 429):
+                    raise
+                with self.usage.lock:
+                    self.usage.errors += 1
+                if attempt == self.max_retries:
+                    raise
+                time.sleep(delay)
+                delay = min(delay * 2, 60.0)
+
+        choice = resp.choices[0]
+        text = choice.message.content or ""
+        pt = resp.usage.prompt_tokens if resp.usage else 0
+        ct = resp.usage.completion_tokens if resp.usage else 0
+        self.usage.add(pt, ct, False)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            json.dumps(
+                {
+                    "text": text,
+                    "prompt_tokens": pt,
+                    "completion_tokens": ct,
+                    "finish_reason": choice.finish_reason,
+                    "model": self.model,
+                }
+            )
+        )
+        return text
+
+
+def strip_thinking(text: str) -> str:
+    """Drop <think>...</think> blocks some open models emit, keep the rest."""
+    return re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL).strip() or text
+
+
+def run_one(client: ChatClient, tier: TierConfig, seed: int, run_dir: Path, sample: int):
+    turn_counter = {"n": 0}
+
+    def complete(messages: Messages) -> str:
+        turn_counter["n"] += 1
+        salt = f"{tier.name}:{seed}:{sample}:{turn_counter['n']}"
+        return strip_thinking(client.complete(messages, salt=salt))
+
+    logger = EpisodeLogger(episode_path(run_dir, tier.name, seed), model=client.model)
+    return run_episode(LLMPolicy(complete, tier), tier, seed, logger=logger)
+
+
+def safe_name(model: str) -> str:
+    return re.sub(r"[^A-Za-z0-9._]+", "_", model).strip("_")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--model", action="append", required=True, help="repeat for several")
+    ap.add_argument(
+        "--base-url", default=os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1")
+    )
+    ap.add_argument("--api-key-env", default="OPENAI_API_KEY")
+    ap.add_argument("--tier", choices=list(TIERS), default="easy")
+    ap.add_argument("--n", type=int, default=20, help="first n eval seeds")
+    ap.add_argument("--temperature", type=float, default=0.7)
+    ap.add_argument("--max-tokens", type=int, default=400)
+    ap.add_argument("--concurrency", type=int, default=4)
+    ap.add_argument("--rpm", type=float, default=None, help="requests per minute cap")
+    ap.add_argument("--price-in", type=float, default=0.0, help="$ per 1M prompt tokens")
+    ap.add_argument("--price-out", type=float, default=0.0, help="$ per 1M completion tokens")
+    ap.add_argument("--run-name", default=None)
+    ap.add_argument("--extra-body", default=None, help="JSON merged into each request")
+    args = ap.parse_args()
+
+    api_key = os.environ.get(args.api_key_env)
+    if not api_key:
+        raise SystemExit(f"set {args.api_key_env} first")
+    tier = TIERS[args.tier]
+    seeds = list(EVAL_SEEDS)[: args.n]
+    limiter = RateLimiter(args.rpm)
+    extra = json.loads(args.extra_body) if args.extra_body else None
+
+    for model in args.model:
+        usage = Usage()
+        client = ChatClient(
+            args.base_url,
+            api_key,
+            model,
+            args.temperature,
+            args.max_tokens,
+            usage,
+            limiter,
+            extra_body=extra,
+        )
+        run_name = args.run_name or f"m2_{safe_name(model)}_{args.tier}_t{args.temperature:g}"
+        run_dir = ROOT / "runs" / run_name
+        t0 = time.time()
+        results: list[EpisodeResult] = []
+        with ThreadPoolExecutor(max_workers=args.concurrency) as pool:
+            futures = [pool.submit(run_one, client, tier, s, run_dir, 0) for s in seeds]
+            for f in futures:
+                r = f.result()
+                results.append(r)
+                print(
+                    f"  {model} {tier.name} seed {r.seed}: {r.outcome.value}, {r.turns} turns",
+                    flush=True,
+                )
+
+        summary = {
+            "run_name": run_name,
+            "policy": "api",
+            "model": model,
+            "base_url": args.base_url,
+            "temperature": args.temperature,
+            "max_tokens": args.max_tokens,
+            "seed_set": "eval",
+            "seeds": [seeds[0], seeds[-1]],
+            "usage": {
+                "calls": usage.calls,
+                "cached_calls": usage.cached,
+                "prompt_tokens": usage.prompt_tokens,
+                "completion_tokens": usage.completion_tokens,
+                "retried_errors": usage.errors,
+                "est_cost_usd": round(
+                    usage.prompt_tokens / 1e6 * args.price_in
+                    + usage.completion_tokens / 1e6 * args.price_out,
+                    4,
+                ),
+            },
+            "tiers": {tier.name: summarise(results)},
+        }
+        out = ROOT / "results" / f"{run_name}.json"
+        out.write_text(json.dumps(summary, indent=2) + "\n")
+        s = summary["tiers"][tier.name]
+        print(
+            f"{model} {tier.name}: success {s['success_rate']:.1%}, "
+            f"reward {s['reward']['mean']:.3f}, "
+            f"format errors {s['format_error_rate']:.1%}, {usage.calls} calls "
+            f"({usage.cached} cached) in {time.time() - t0:.0f}s -> {out.relative_to(ROOT)}",
+            flush=True,
+        )
+
+
+if __name__ == "__main__":
+    main()
