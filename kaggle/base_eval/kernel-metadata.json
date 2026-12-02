@@ -1,6 +1,6 @@
 {
-  "id": "optimus2005/rocketland-m3-base-eval",
-  "title": "rocketland-m3-base-eval",
+  "id": "optimus2005/rocketland-m3-base",
+  "title": "rocketland-m3-base",
   "code_file": "base_eval.py",
   "language": "python",
   "kernel_type": "script",
