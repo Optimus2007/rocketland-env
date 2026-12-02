@@ -12,17 +12,15 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import time
 from pathlib import Path
-
-import numpy as np
 
 from baselines.pd_controller import PDController
 from baselines.random_policy import RandomPolicy
 from rocketland.config import EVAL_SEEDS, TIERS, TRAIN_SEEDS
-from rocketland.episode import EpisodeResult, run_episode
+from rocketland.episode import run_episode
 from rocketland.logging_utils import EpisodeLogger, episode_path
+from rocketland.stats import summarise
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -33,41 +31,6 @@ def make_policy(name: str, seed: int):
     if name == "random":
         return RandomPolicy(seed)
     raise ValueError(f"unknown policy {name}")
-
-
-def bootstrap_ci(values: np.ndarray, n_boot: int = 1000, seed: int = 0) -> list[float]:
-    """95% percentile bootstrap CI of the mean, resampling episodes."""
-    if len(values) == 0:
-        return [math.nan, math.nan]
-    rng = np.random.default_rng(seed)
-    idx = rng.integers(0, len(values), size=(n_boot, len(values)))
-    means = values[idx].mean(axis=1)
-    return [float(np.percentile(means, 2.5)), float(np.percentile(means, 97.5))]
-
-
-def summarise(results: list[EpisodeResult]) -> dict:
-    success = np.array([r.success for r in results], dtype=float)
-    outcomes: dict[str, int] = {}
-    for r in results:
-        outcomes[r.outcome.value] = outcomes.get(r.outcome.value, 0) + 1
-    touch = [r.touchdown.impact_speed for r in results if r.touchdown is not None]
-    alt_err = [abs(t.alt_err) for r in results for t in r.turn_records if t.alt_err is not None]
-    vz_err = [abs(t.vz_err) for r in results for t in r.turn_records if t.vz_err is not None]
-    hits = [bool(t.hit) for r in results for t in r.turn_records]
-    fuel_used = [r.fuel_start - r.fuel_end for r in results]
-    return {
-        "n_episodes": len(results),
-        "success_rate": float(success.mean()),
-        "success_rate_ci95": bootstrap_ci(success),
-        "outcomes": outcomes,
-        "mean_touchdown_speed": float(np.mean(touch)) if touch else None,
-        "mean_fuel_used_kg": float(np.mean(fuel_used)),
-        "mean_turns": float(np.mean([r.turns for r in results])),
-        "mean_abs_alt_err": float(np.mean(alt_err)) if alt_err else None,
-        "mean_abs_vz_err": float(np.mean(vz_err)) if vz_err else None,
-        "prediction_hit_rate": float(np.mean(hits)) if hits else None,
-        "total_clamps": int(sum(r.n_clamps for r in results)),
-    }
 
 
 def main() -> None:
@@ -107,7 +70,8 @@ def main() -> None:
         lo, hi = s["success_rate_ci95"]
         print(
             f"{args.policy:6s} {tier_name:6s} success {s['success_rate']:.1%} "
-            f"(95% CI {lo:.1%} to {hi:.1%}) outcomes {s['outcomes']} "
+            f"(95% CI {lo:.1%} to {hi:.1%}) reward {s['reward']['mean']:.3f} "
+            f"outcomes {s['outcomes']} "
             f"[{time.time() - t0:.0f}s]",
             flush=True,
         )

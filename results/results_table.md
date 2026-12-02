@@ -1,0 +1,20 @@
+**easy**
+
+| policy | episodes | success % (95% CI) | reward (95% CI) | landing | fuel | prediction | calibration | mean abs alt err (m) | mean abs vz err (m/s) | ECE | format errors % |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| random | 200 | 0.0 (0.0 to 0.0) | 0.068 (0.066 to 0.069) | 0.000 | 0.000 | 0.201 | 0.750 | 18.8 | 4.50 | 0.415 | 0.0 |
+| scripted controller | 200 | 100.0 (100.0 to 100.0) | 0.938 (0.938 to 0.939) | 1.000 | 0.798 | 0.795 | 0.787 | 0.0 | 0.00 | 0.100 | 0.0 |
+
+**medium**
+
+| policy | episodes | success % (95% CI) | reward (95% CI) | landing | fuel | prediction | calibration | mean abs alt err (m) | mean abs vz err (m/s) | ECE | format errors % |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| random | 200 | 0.0 (0.0 to 0.0) | 0.059 (0.058 to 0.061) | 0.000 | 0.000 | 0.144 | 0.750 | 27.8 | 4.81 | 0.439 | 0.0 |
+| scripted controller | 200 | 97.5 (95.0 to 99.5) | 0.933 (0.919 to 0.945) | 0.981 | 0.653 | 0.907 | 0.898 | 0.0 | 0.00 | 0.100 | 0.0 |
+
+**hard**
+
+| policy | episodes | success % (95% CI) | reward (95% CI) | landing | fuel | prediction | calibration | mean abs alt err (m) | mean abs vz err (m/s) | ECE | format errors % |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| random | 200 | 0.0 (0.0 to 0.0) | 0.054 (0.053 to 0.056) | 0.000 | 0.000 | 0.111 | 0.750 | 36.8 | 5.14 | 0.450 | 0.0 |
+| scripted controller | 200 | 45.5 (38.5 to 52.0) | 0.608 (0.568 to 0.646) | 0.580 | 0.215 | 0.905 | 0.895 | 0.0 | 0.00 | 0.100 | 0.0 |
