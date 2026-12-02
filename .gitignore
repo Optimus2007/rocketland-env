@@ -1,0 +1,23 @@
+# run outputs: logs, replays, checkpoints
+runs/
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+
+# rerun recordings
+*.rrd
+
+# macOS and external drive junk
+.DS_Store
+._*
+
+# editors
+.vscode/
+.idea/
