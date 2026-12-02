@@ -39,6 +39,8 @@ shutil.rmtree(SRC, ignore_errors=True)
 sh(f"git clone --depth 1 {REPO} {SRC}")
 sh(f"cd {SRC} && git log --oneline -1")
 sh("pip install --only-binary :all: -q vllm peft")
+# Kaggle ships torchao 0.10, which new peft refuses to load next to. We don't use it.
+sh("pip uninstall -y -q torchao")
 sh(f"pip install -q --no-deps -e {SRC}")
 
 sh(
