@@ -1,0 +1,21 @@
+2026-12-02 18:10:21 - verifiers.legacy.serve.server.env_server.ZMQEnvServer - INFO - Initializing ZMQEnvServer to serve rocketland-env (env_args={}, extra_env_kwargs={'concurrency': 32}, num_workers=1)
+2026-12-02 18:10:21 - verifiers.legacy.serve.server.env_server.ZMQEnvServer - INFO - ZMQEnvServer started on tcp://127.0.0.1:64373
+2026-12-02 18:10:21 - verifiers.legacy.serve.server.env_router.EnvRouter - INFO - Started worker (id=0, name=rocketland-env-0, address=ipc:///tmp/vf-f1bc075e16da-rocketland-env-0, pid=2813)
+2026-12-02 18:10:31 - verifiers.legacy.serve.server.env_router.EnvRouter - INFO - Active tasks: 0 (W0: ?)
+  Server | Lag: min=-0ms mean=1ms median=1ms p90=2ms p99=2ms max=2ms (n=99)
+  W0     | no stats yet
+2026-12-02 18:10:41 - verifiers.legacy.serve.server.env_router.EnvRouter - INFO - Active tasks: 1 (W0: 1)
+  Server | Lag: min=-0ms mean=1ms median=1ms p90=2ms p99=2ms max=2ms (n=198)
+  W0     | Lag: min=-0ms mean=1ms median=1ms p90=2ms p99=2ms max=2ms (n=99)
+2026-12-02 18:10:51 - verifiers.legacy.serve.server.env_router.EnvRouter - INFO - Active tasks: 1 (W0: 1)
+  Server | Lag: min=-0ms mean=1ms median=1ms p90=2ms p99=2ms max=2ms (n=298)
+  W0     | Lag: min=-0ms mean=1ms median=1ms p90=2ms p99=2ms max=2ms (n=198)
+2026-12-02 18:11:01 - verifiers.legacy.serve.server.env_router.EnvRouter - INFO - Active tasks: 1 (W0: 1)
+  Server | Lag: min=-0ms mean=1ms median=1ms p90=2ms p99=2ms max=2ms (n=398)
+  W0     | Lag: min=-0ms mean=1ms median=1ms p90=2ms p99=2ms max=2ms (n=297)
+2026-12-02 18:11:12 - verifiers.legacy.serve.server.env_router.EnvRouter - INFO - Active tasks: 1 (W0: 1)
+  Server | Lag: min=-1ms mean=1ms median=1ms p90=2ms p99=2ms max=2ms (n=498)
+  W0     | Lag: min=-0ms mean=1ms median=1ms p90=2ms p99=2ms max=2ms (n=396)
+2026-12-02 18:11:12 - verifiers.legacy.utils.process_utils - INFO - Death pipe closed — parent is gone, sending SIGTERM to self
+2026-12-02 18:11:13 - verifiers.legacy.serve.server.env_router.EnvRouter - INFO - Router shut down
+2026-12-02 18:11:13 - verifiers.legacy.serve.server.env_server.ZMQEnvServer - INFO - ZMQEnvServer shut down

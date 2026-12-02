@@ -1,0 +1,64 @@
+# rocketland-env
+
+Land a 2D rocket with a language model as the flight computer. Every turn the model reads the telemetry as text, predicts where the rocket will be one second later and how sure it is, then sets throttle and gimbal. A deterministic physics simulator grades the landing, so the reward can't be talked into anything.
+
+It measures two things at once: control (can the model land?) and world modelling (does it understand the physics well enough to predict its own next state, and does it know when it's unsure?).
+
+Source, simulator and baselines: https://github.com/Optimus2007/rocketland-env
+
+## Quickstart
+
+```bash
+uv pip install -e environments/rocketland_env      # from a clone of the repo
+vf-eval rocketland-env -m <model> -b <base_url> -k <API_KEY_ENV> -n 20 -a '{"tier": "easy"}'
+```
+
+## Arguments
+
+| arg | default | meaning |
+|---|---|---|
+| `tier` | `"easy"` | `easy`, `medium` or `hard` |
+| `num_train_episodes` | 1000 | training rows, from train seeds 0 to 9999 |
+| `num_eval_episodes` | 200 | eval rows, from the fixed eval seeds 100000 to 100199 |
+| `max_history_turns` | 6 | recent turns kept in full, older ones squashed to one line each |
+
+Each row is one seeded episode. The episode ends on touchdown, out of bounds, or the tier's turn limit (30, 40 or 50).
+
+## What the model sees
+
+A system prompt with the physics, units, sign conventions, controls, success criteria and reply format. Then one observation per turn:
+
+```
+T+12s | alt 312.4 m | x -41.2 m | vz -38.1 m/s | vx 4.3 m/s
+tilt 2.1° | spin 0.4°/s | fuel 61% | wind accel ~ +1.2 m/s²
+last prediction: alt err +6.2 m, vz err -1.1 m/s (you said 70% confident; it was within tolerance)
+```
+
+On hard the wind reading is noisy, and the rocket's mass and thrust are secretly off by up to 10%.
+
+## What the model must reply
+
+Anything, as long as it ends with one JSON object:
+
+```json
+{"predict": {"alt_m": 280.0, "vz_mps": -30.0, "confidence": 0.7}, "throttle": 0.8, "gimbal_deg": -0.3}
+```
+
+`confidence` is the probability that both predictions land within 10 m and 2 m/s. Missing or broken JSON means the engine is off for that second. Out of range values are clamped.
+
+## Reward
+
+| component | weight | definition |
+|---|---|---|
+| landing | 0.70 | 1 on success. A crash gets 0.3 × exp(−impact speed / 10). Timeout or out of bounds gets 0. |
+| fuel | 0.10 | fraction of starting fuel left, only on success |
+| prediction | 0.15 | exp(−abs alt err / 20) × exp(−abs vz err / 4), summed over turns with the engine on, divided by all turns |
+| calibration | 0.05 | 1 − (confidence − hit)², summed over turns with the engine on, divided by all turns |
+
+Prediction and calibration only count on powered turns. Otherwise a model can switch the engine off and predict free fall, which is trivial physics, and collect most of those two terms without trying to land. Malformed turns score 0 on both. All four anti reward hacking checks are tests in the repo.
+
+Logged metrics: `success`, `format_error_rate`, `n_clamps`, `powered_turns`, `num_turns`.
+
+## Baselines
+
+Scripted controller on 200 eval seeds per tier: easy 100%, medium 97.5%, hard 45.5% success. Random: 0% on every tier. LLM numbers are in the repo README.
