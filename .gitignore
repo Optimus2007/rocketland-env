@@ -25,3 +25,6 @@ dist/
 # private working notes, kept local
 SPEC.md
 results/x_posts/
+
+# secrets
+.env
