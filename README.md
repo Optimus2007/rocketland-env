@@ -1,0 +1,90 @@
+# RocketLand-Env
+
+An RL environment where a language model is the flight computer for a rocket landing. Every second it reads the telemetry as text, guesses where the rocket will be one second later and how sure it is, then picks a throttle and gimbal angle. A deterministic physics sim grades the landing, so there's no judge model to fool.
+
+This is a work in progress. The simulator and the scripted baselines are done (milestone 1). The LLM interface, the Verifiers package, training and the 3D viewer come next.
+
+## Setup
+
+You need [uv](https://docs.astral.sh/uv/).
+
+```bash
+uv sync --extra viz     # installs numpy, plus rerun for the debug view
+uv run pytest           # all tests, including the slow PD acceptance checks
+uv run pytest -m "not slow"
+uv run ruff check .
+```
+
+If the repo lives on an exFAT drive (common for external SSDs on macOS), keep the virtualenv on your internal disk. macOS writes `._` files on exFAT and they break uv's install check:
+
+```bash
+export UV_PROJECT_ENVIRONMENT="$HOME/.venvs/rocketland-env"
+```
+
+## Run the baselines
+
+```bash
+uv run python scripts/run_baseline.py --policy pd       # scripted controller
+uv run python scripts/run_baseline.py --policy random
+```
+
+This runs the 200 fixed eval seeds per tier, writes one replay file per episode to `runs/<run_name>/episodes/`, and writes a summary with bootstrap confidence intervals to `results/<run_name>.json`.
+
+To watch a replay in Rerun:
+
+```bash
+uv run python -m rocketland.rerun_viz runs/m1_pd_eval/episodes/hard_100002.jsonl
+```
+
+## The simulator
+
+A 2D rigid body rocket. x points right, z points up, the pad is at x = 0. The state is position, velocity, tilt (positive means leaning right), spin rate and fuel. The policy sets throttle (0 means engine off) and gimbal angle, and that action is held for one second (20 physics steps of 0.05 s). A positive gimbal angle pushes the thrust further right and rotates the rocket toward leaning left.
+
+The physics is simple on purpose: thrust, gravity, linear drag, angular damping, fuel burn from the rocket equation, and on the medium and hard tiers a gusty sideways wind. Everything random comes from one seed per episode, so the same seed and the same actions give a bit for bit identical flight.
+
+A landing counts as a success if, at the moment of contact, the descent speed is under 2 m/s, the sideways speed is under 1 m/s, the rocket is within 10 m of the pad centre, tilted less than 5° and spinning slower than 10°/s.
+
+### Tiers
+
+| | easy | medium | hard |
+|---|---|---|---|
+| start altitude | 300 to 400 m | 400 to 600 m | 500 to 800 m |
+| start x | ±20 m | ±150 m | ±300 m |
+| start descent speed | 20 to 30 m/s | 30 to 45 m/s | 40 to 60 m/s |
+| start sideways speed | ±2 m/s | ±8 m/s | ±15 m/s |
+| start tilt | ±2° | ±6° | ±12° |
+| wind mean / gustiness | none | ±0.5 / 0.3 m/s² | ±1.0 / 0.8 m/s² |
+| start fuel | 100% | 80% | 60% |
+| hidden mass and thrust change | none | none | ±10% |
+| max turns | 30 | 40 | 50 |
+
+Train seeds are 0 to 9999. Eval seeds are 100000 to 100199, listed in `rocketland/eval_seeds.json`. I tuned the scripted controller on train seeds only and ran the eval seeds once at the end.
+
+## Milestone 1 results
+
+From `results/m1_pd_eval.json` and `results/m1_random_eval.json`, 200 eval episodes per tier, 95% bootstrap confidence intervals.
+
+| tier | scripted controller | random |
+|---|---|---|
+| easy | 100% (100 to 100) | 0% |
+| medium | 97.5% (95.0 to 99.5) | 0% |
+| hard | 45.5% (38.5 to 52.0) | 0% |
+
+The scripted controller isn't the point of the project. It exists to show that every tier can be landed, and it's the ceiling the LLMs get compared against. It only sees what an LLM would see (the state, the wind reading and the nominal vehicle numbers), so on hard it doesn't know the hidden mass and thrust change. It has to work it out from how the last second went.
+
+How it works, briefly:
+
+* Vertical: a target descent speed that shrinks with altitude, and the throttle that reaches it by the end of each second.
+* Sideways: position error gives a target sideways speed, that gives a target sideways acceleration, and that gives a target tilt. The observed wind is cancelled out.
+* Attitude: the gimbal is held for a whole second, which makes the rotation very twitchy (one degree of gimbal at full throttle spins the rocket at about 18°/s after a second). A plain PD loop on tilt overshoots badly, so it uses the exact one second model of tilt and spin and picks the gimbal that puts the tilt on target with zero spin two seconds later.
+
+Hard tops out somewhere around 55% for any controller. To touch down you need less than 5° of tilt, and at 5° the engine can push sideways at about g·tan(5°) ≈ 0.86 m/s². Hard tier gusts are often stronger than that near the ground, so the rocket drifts no matter what. In the failed hard landings the average wind over the last 5 seconds was 0.86 m/s², against 0.38 m/s² in the successful ones.
+
+## Changes from the original spec
+
+* **Minimum throttle is 0.25, not 0.4.** At 0.4 the engine's lowest setting pushes harder than the rocket weighs, even with a full tank, so it can never hover. With the action held for a whole second, the last few metres became a trap: min throttle carries you back up, engine off drops you 9.8 m/s in one second, and nothing in between works. The scripted controller spent whole episodes bouncing at 2 to 10 m until it timed out. At 0.25 the rocket can hover at every mass from full to empty, which is also what the spec's own hover test assumes.
+* **Wind time constant.** The spec didn't give one. I used 5 s, and read the wind "sigma" as the long run spread of the wind around its mean, so 0.3 m/s² means what it says.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
