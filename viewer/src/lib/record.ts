@@ -161,6 +161,13 @@ export function drawFooter(ctx: CanvasRenderingContext2D, w: number, h: number) 
 }
 
 export function pickMime(): string {
-  const options = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm", "video/mp4"];
+  // MP4 first: X and most phones take it as is (Chrome and Safari can record it)
+  const options = [
+    "video/mp4;codecs=avc1.640028",
+    "video/mp4;codecs=avc1",
+    "video/mp4",
+    "video/webm;codecs=vp9",
+    "video/webm",
+  ];
   return options.find((m) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(m)) ?? "";
 }

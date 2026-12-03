@@ -381,7 +381,11 @@ function RecordStage({
       a.download = `rocketland_${names}_${shape}.${mime.includes("mp4") ? "mp4" : "webm"}`;
       a.click();
       setRecording(false);
-      setStatus(`saved ${(blob.size / 1e6).toFixed(1)} MB. Convert with: ffmpeg -i in.webm -c:v libx264 -pix_fmt yuv420p out.mp4`);
+      setStatus(
+        mime.includes("mp4")
+          ? `saved ${(blob.size / 1e6).toFixed(1)} MB MP4`
+          : `saved ${(blob.size / 1e6).toFixed(1)} MB. For X convert it: ffmpeg -i in.webm -c:v libx264 -pix_fmt yuv420p out.mp4`,
+      );
     };
     clock.set({ time: 0, playing: true });
     rec.start(250);

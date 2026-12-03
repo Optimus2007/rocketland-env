@@ -15,7 +15,8 @@ Pick a pair from "same start, two pilots" to watch two flights side by side in s
 open any replay file of your own from the picker (or drag it onto the page).
 
 **Recording.** "record 9:16" or "16:9" switches to a fixed 1080×1920 or 1920×1080 frame
-with the HUD drawn in, and "start recording" saves a WebM of the whole flight. For X:
+with the HUD drawn in, and "start recording" saves the whole flight as a video. Chrome and
+Safari save MP4, ready for X. Firefox saves WebM, which X won't take, so convert it:
 
     ffmpeg -i in.webm -c:v libx264 -pix_fmt yuv420p -movflags +faststart out.mp4
 
