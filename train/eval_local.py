@@ -42,6 +42,7 @@ class VLLMGenerator:
         gpu_memory_utilization: float = 0.85,
         seed: int = 0,
         dtype: str = "auto",
+        max_num_seqs: int = 64,
     ) -> None:
         from vllm import LLM, SamplingParams
         from vllm.lora.request import LoRARequest
@@ -54,6 +55,9 @@ class VLLMGenerator:
             gpu_memory_utilization=gpu_memory_utilization,
             seed=seed,
             dtype=dtype,
+            # more parallel chats than fit in KV memory makes vLLM evict and recompute
+            # them over and over; on a 16 GB T4 about 64 is the sweet spot
+            max_num_seqs=max_num_seqs,
         )
         self.tokenizer = self.llm.get_tokenizer()
         self.params = SamplingParams(temperature=temperature, max_tokens=max_tokens, seed=seed)
@@ -69,6 +73,7 @@ class VLLMGenerator:
         )
 
     def __call__(self, batch: list[Messages]) -> list[str]:
+        t0 = time.time()
         outs = self.llm.generate(
             [self.prompt(m) for m in batch],
             self.params,
@@ -81,6 +86,7 @@ class VLLMGenerator:
             self.prompt_tokens += len(o.prompt_token_ids)
             self.completion_tokens += len(o.outputs[0].token_ids)
             replies.append(strip_thinking(o.outputs[0].text))
+        print(f"  turn batch of {len(batch)} in {time.time() - t0:.1f}s", flush=True)
         return replies
 
 
@@ -100,6 +106,7 @@ def main() -> None:
     ap.add_argument("--out-root", type=Path, default=ROOT)
     ap.add_argument("--gpu-memory-utilization", type=float, default=0.85)
     ap.add_argument("--dtype", default="auto")
+    ap.add_argument("--max-num-seqs", type=int, default=64)
     args = ap.parse_args()
 
     gen = VLLMGenerator(
@@ -110,6 +117,7 @@ def main() -> None:
         args.thinking,
         gpu_memory_utilization=args.gpu_memory_utilization,
         dtype=args.dtype,
+        max_num_seqs=args.max_num_seqs,
     )
     label = args.label or args.model.split("/")[-1]
     safe = re.sub(r"[^A-Za-z0-9._]+", "_", label).strip("_")
