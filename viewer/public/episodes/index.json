@@ -1,0 +1,111 @@
+{
+  "episodes": [
+    {
+      "file": "m1_pd_tilt_eval__easy_100003.jsonl",
+      "pilot": "scripted controller (tilt)",
+      "tier": "easy",
+      "seed": 100003,
+      "outcome": "landed",
+      "note": ""
+    },
+    {
+      "file": "m1_pd_eval__easy_100003.jsonl",
+      "pilot": "scripted controller (nozzle)",
+      "tier": "easy",
+      "seed": 100003,
+      "outcome": "landed",
+      "note": ""
+    },
+    {
+      "file": "m2_gemini_flash_lite_latest_easy_t0.7__easy_100003.jsonl",
+      "pilot": "gemini-flash-lite",
+      "tier": "easy",
+      "seed": 100003,
+      "outcome": "out of time",
+      "note": "hovers"
+    },
+    {
+      "file": "m2_gpt_oss_120b_easy_first15__easy_100003.jsonl",
+      "pilot": "gpt-oss-120b (nozzle)",
+      "tier": "easy",
+      "seed": 100003,
+      "outcome": "lost control",
+      "note": "tips over"
+    },
+    {
+      "file": "m2_openai_gpt_oss_20b_easy_t0.7__easy_100003.jsonl",
+      "pilot": "gpt-oss-20b",
+      "tier": "easy",
+      "seed": 100003,
+      "outcome": "lost control",
+      "note": "flies away"
+    },
+    {
+      "file": "m1_random_eval__easy_100003.jsonl",
+      "pilot": "random actions",
+      "tier": "easy",
+      "seed": 100003,
+      "outcome": "lost control",
+      "note": ""
+    },
+    {
+      "file": "m1_pd_tilt_eval__short_100013.jsonl",
+      "pilot": "scripted controller (tilt)",
+      "tier": "short",
+      "seed": 100013,
+      "outcome": "landed",
+      "note": ""
+    },
+    {
+      "file": "m3_base_qwen3_1.7b_short_diag__short_100013.jsonl",
+      "pilot": "Qwen3-1.7B, no training",
+      "tier": "short",
+      "seed": 100013,
+      "outcome": "out of time",
+      "note": "copies the example"
+    },
+    {
+      "file": "m1_pd_tilt_eval__hard_100002.jsonl",
+      "pilot": "scripted controller (tilt)",
+      "tier": "hard",
+      "seed": 100002,
+      "outcome": "landed",
+      "note": "gusty wind"
+    },
+    {
+      "file": "m1_pd_tilt_eval__hard_100005.jsonl",
+      "pilot": "scripted controller (tilt)",
+      "tier": "hard",
+      "seed": 100005,
+      "outcome": "crashed",
+      "note": "wind wins"
+    }
+  ],
+  "pairs": [
+    {
+      "a": "m1_pd_tilt_eval__easy_100003.jsonl",
+      "b": "m2_gemini_flash_lite_latest_easy_t0.7__easy_100003.jsonl",
+      "title": "landing vs hovering (Gemini Flash Lite)"
+    },
+    {
+      "a": "m1_pd_eval__easy_100003.jsonl",
+      "b": "m2_gpt_oss_120b_easy_first15__easy_100003.jsonl",
+      "title": "landing vs tipping over (gpt-oss-120b)"
+    },
+    {
+      "a": "m1_pd_tilt_eval__easy_100003.jsonl",
+      "b": "m2_openai_gpt_oss_20b_easy_t0.7__easy_100003.jsonl",
+      "title": "landing vs flying away (gpt-oss-20b)"
+    },
+    {
+      "a": "m1_pd_tilt_eval__short_100013.jsonl",
+      "b": "m3_base_qwen3_1.7b_short_diag__short_100013.jsonl",
+      "title": "small model before RL (Qwen3-1.7B)"
+    },
+    {
+      "a": "m1_pd_tilt_eval__hard_100002.jsonl",
+      "b": "m1_pd_tilt_eval__hard_100005.jsonl",
+      "title": "hard tier: the script lands one, wind beats it on another"
+    }
+  ]
+}

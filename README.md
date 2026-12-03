@@ -12,6 +12,8 @@ RocketLand is a small physics simulator turned into a test (and a training groun
 
 Then the simulator moves the rocket forward one second and tells the model how its prediction went. A landing counts only if the rocket touches down slowly, upright and on the pad. There's no judge model and nothing to argue with, just physics.
 
+**Watch the flights in 3D** in the [replay viewer](https://optimus2007.github.io/rocketland-env/). The see through rocket is where the model said it would be one second later. It flashes green when the model was right and red when it wasn't.
+
 Asking for a prediction every turn is the point. Most benchmarks only check whether the model reached its goal. Here we can also see whether it understood what was happening on the way down, which turns out to be a different skill.
 
 ## What I've found so far
@@ -26,7 +28,7 @@ Three models have flown it, and each one failed in its own way:
 
 A fair warning about predictions: Gemini's look great (within 1 m) but mostly because a hovering rocket is easy to predict. The guess "it keeps its current speed" is right 79% of the time on those same turns, against Gemini's 89%. So every prediction number in this repo sits next to that "nothing changes" baseline. A model only gets credit for understanding the physics if it beats it.
 
-These are small samples (20 flights for Gemini, 15 for gpt-oss-120b, only 3 for gpt-oss-20b, easy tier, free API tiers), so treat them as first observations, not rankings. The flights, the reasoning and every number are in `results/` and can be replayed.
+These are small samples (20 flights for Gemini, 15 for gpt-oss-120b, only 3 for gpt-oss-20b, easy tier, free API tiers), so treat them as first observations, not rankings. Every number is in `results/`, and you can watch the flights with the model's reasoning in the [viewer](https://optimus2007.github.io/rocketland-env/).
 
 ## Try it
 
@@ -206,7 +208,7 @@ Hard tops out around half for any controller. To touch down you need less than 5
 ## What's next
 
 * **Training.** Can a small open model (Qwen3 1.7B) learn to land with reinforcement learning on a free Kaggle GPU? And the more interesting question: if it learns to land, do its predictions get better too, or are flying and understanding separate skills even after training?
-* **A 3D replay viewer** in the browser, so any flight can be watched from any angle.
+* **Before and after videos.** Once training works, the viewer's split screen shows the same start flown by the base model and the trained one.
 
 ## License
 
