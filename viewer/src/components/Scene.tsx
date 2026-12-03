@@ -222,8 +222,10 @@ function Ghosts({ ep, scale }: { ep: Episode; scale: number }) {
     if (!p || !r) return;
     p.visible = false;
     r.visible = false;
-    p.scale.setScalar(scale);
-    r.scale.setScalar(scale);
+    // a touch smaller than the real rocket: a spot on prediction hides inside it instead
+    // of tinting it, and any miss sticks out
+    p.scale.setScalar(scale * 0.96);
+    r.scale.setScalar(scale * 0.96);
     if (t > ep.duration) return;
 
     const cur = i >= 0 ? ep.turns[i] : null;
