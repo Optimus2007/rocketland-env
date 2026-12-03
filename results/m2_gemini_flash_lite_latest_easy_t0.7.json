@@ -9,32 +9,32 @@
   "seed_set": "eval",
   "seeds": [
     100000,
-    100013
+    100019
   ],
   "usage": {
-    "calls": 420,
-    "cached_calls": 420,
-    "prompt_tokens": 974343,
-    "completion_tokens": 33052,
-    "retried_errors": 0,
+    "calls": 600,
+    "cached_calls": 471,
+    "prompt_tokens": 1397386,
+    "completion_tokens": 47808,
+    "retried_errors": 5,
     "est_cost_usd": 0.0
   },
   "tiers": {
     "easy": {
-      "n_episodes": 14,
+      "n_episodes": 20,
       "success_rate": 0.0,
       "success_rate_ci95": [
         0.0,
         0.0
       ],
       "outcomes": {
-        "timeout": 14
+        "timeout": 20
       },
       "reward": {
-        "mean": 0.1620401515226444,
+        "mean": 0.1615983579492436,
         "ci95": [
-          0.15371467853637233,
-          0.16892338447262084
+          0.15471162368777266,
+          0.1681536012536175
         ]
       },
       "reward_components": {
@@ -53,25 +53,28 @@
           ]
         },
         "prediction": {
-          "mean": 0.7851307720557246,
+          "mean": 0.7829140529949574,
           "ci95": [
-            0.7405489217143738,
-            0.8240887820543868
+            0.7473950546146776,
+            0.8174618239625535
           ]
         },
         "calibration": {
-          "mean": 0.8854107142857143,
+          "mean": 0.883225,
           "ci95": [
-            0.8534583333333332,
-            0.9101040178571429
+            0.8527207291666666,
+            0.9093487499999997
           ]
         }
       },
-      "mean_abs_alt_err_m": 0.9072585618636635,
-      "mean_abs_vz_err_mps": 1.1023911183455632,
-      "prediction_hit_rate": 0.8857142857142857,
-      "mean_confidence": 0.8160714285714286,
-      "ece_10_bins": 0.07011904761904765,
+      "mean_abs_alt_err_m": 0.8916366758956467,
+      "mean_abs_vz_err_mps": 1.0592152837051358,
+      "prediction_hit_rate": 0.89,
+      "naive_mean_abs_alt_err_m": 0.8518573211240312,
+      "naive_mean_abs_vz_err_mps": 1.6189207176179783,
+      "naive_hit_rate": 0.7883333333333333,
+      "mean_confidence": 0.8154999999999999,
+      "ece_10_bins": 0.07783333333333341,
       "reliability_bins": [
         {
           "lo": 0.0,
@@ -101,47 +104,44 @@
         {
           "lo": 0.5,
           "hi": 0.6000000000000001,
-          "count": 8,
+          "count": 9,
           "mean_confidence": 0.5,
-          "hit_rate": 0.5
+          "hit_rate": 0.4444444444444444
         },
         {
           "lo": 0.6000000000000001,
           "hi": 0.7000000000000001,
-          "count": 3,
-          "mean_confidence": 0.6999999999999998,
-          "hit_rate": 0.6666666666666666
+          "count": 5,
+          "mean_confidence": 0.7,
+          "hit_rate": 0.6
         },
         {
           "lo": 0.7000000000000001,
           "hi": 0.8,
-          "count": 4,
+          "count": 5,
           "mean_confidence": 0.75,
           "hit_rate": 1.0
         },
         {
           "lo": 0.8,
           "hi": 0.9,
-          "count": 380,
-          "mean_confidence": 0.8188157894736842,
-          "hit_rate": 0.8894736842105263
+          "count": 530,
+          "mean_confidence": 0.8144339622641509,
+          "hit_rate": 0.8924528301886793
         },
         {
           "lo": 0.9,
           "hi": 1.0,
-          "count": 25,
+          "count": 51,
           "mean_confidence": 0.9,
-          "hit_rate": 0.96
+          "hit_rate": 0.9607843137254902
         }
       ],
       "mean_touchdown_speed": null,
-      "mean_fuel_used_kg": 177.3717688653059,
+      "mean_fuel_used_kg": 176.20431034044174,
       "mean_turns": 30.0,
       "format_error_rate": 0.0,
-      "total_clamps": 0,
-      "naive_mean_abs_alt_err_m": 0.7990778571428577,
-      "naive_mean_abs_vz_err_mps": 1.520077857142857,
-      "naive_hit_rate": 0.8119047619047619
+      "total_clamps": 0
     }
   }
 }

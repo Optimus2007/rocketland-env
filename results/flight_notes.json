@@ -2,10 +2,10 @@
   "runs": {
     "gemini-flash-lite-latest": {
       "run": "m2_gemini_flash_lite_latest_easy_t0.7",
-      "finished_episodes": 14,
-      "unfinished_episodes": 6,
-      "partial": true,
-      "median_end_alt_m": 223.9,
+      "finished_episodes": 20,
+      "unfinished_episodes": 0,
+      "partial": false,
+      "median_end_alt_m": 222.8,
       "episodes": [
         {
           "episode": "easy_100000.jsonl",
@@ -104,6 +104,48 @@
           "end_alt_m": 174.5,
           "max_alt_m": 317.2,
           "max_climb_speed_mps": -0.3
+        },
+        {
+          "episode": "easy_100014.jsonl",
+          "outcome": "timeout",
+          "end_alt_m": 76.6,
+          "max_alt_m": 396.5,
+          "max_climb_speed_mps": -1.8
+        },
+        {
+          "episode": "easy_100015.jsonl",
+          "outcome": "timeout",
+          "end_alt_m": 224.5,
+          "max_alt_m": 350.4,
+          "max_climb_speed_mps": 0.9
+        },
+        {
+          "episode": "easy_100016.jsonl",
+          "outcome": "timeout",
+          "end_alt_m": 225.3,
+          "max_alt_m": 335.9,
+          "max_climb_speed_mps": 6.7
+        },
+        {
+          "episode": "easy_100017.jsonl",
+          "outcome": "timeout",
+          "end_alt_m": 263.2,
+          "max_alt_m": 342.8,
+          "max_climb_speed_mps": -0.2
+        },
+        {
+          "episode": "easy_100018.jsonl",
+          "outcome": "timeout",
+          "end_alt_m": 198.6,
+          "max_alt_m": 307.5,
+          "max_climb_speed_mps": -0.9
+        },
+        {
+          "episode": "easy_100019.jsonl",
+          "outcome": "timeout",
+          "end_alt_m": 149.4,
+          "max_alt_m": 383.2,
+          "max_climb_speed_mps": -1.2
         }
       ]
     },
