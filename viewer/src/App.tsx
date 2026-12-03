@@ -143,7 +143,8 @@ export default function App() {
     >
       <header>
         <div className="brand">
-          <b>RocketLand</b> replay viewer
+          <b>RocketLand</b>
+          <span className="muted">flight replays</span>
           <a href="https://github.com/Optimus2007/rocketland-env" target="_blank" rel="noreferrer">
             github
           </a>
@@ -188,9 +189,10 @@ export default function App() {
             <div className="panel" key={i}>
               <Canvas
                 shadows
+                flat
                 dpr={[1, 2]}
-                gl={{ preserveDrawingBuffer: true, antialias: true }}
-                camera={{ fov: 50, near: 0.5, far: 20000, position: [0, 20, 60] }}
+                gl={{ preserveDrawingBuffer: true, antialias: false }}
+                camera={{ fov: 38, near: 0.5, far: 20000, position: [0, 20, 60] }}
               >
                 <Scene ep={ep} camera={camera} />
               </Canvas>
@@ -411,7 +413,13 @@ function RecordStage({
             }}
             style={{ width: rects[i].w / 2, height: rects[i].h / 2 }}
           >
-            <Canvas shadows dpr={2} gl={{ preserveDrawingBuffer: true, antialias: true }} camera={{ fov: 50, near: 0.5, far: 20000 }}>
+            <Canvas
+              shadows
+              flat
+              dpr={2}
+              gl={{ preserveDrawingBuffer: true, antialias: false }}
+              camera={{ fov: 38, near: 0.5, far: 20000 }}
+            >
               <Scene ep={ep} camera={camera} />
             </Canvas>
           </div>

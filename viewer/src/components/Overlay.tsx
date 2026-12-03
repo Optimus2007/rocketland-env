@@ -1,21 +1,27 @@
-// HTML panels drawn over one episode's canvas: HUD, reasoning, end card.
+// HTML drawn over one episode's canvas: telemetry tile, altitude tape, captions, end card.
 
 import { useClock } from "../lib/clock";
 import { type Episode, interval, outcomeLabel, sampleAt, turnIndexAt } from "../lib/replay";
-import { actionSummary, pilotName, predictionSummary, replyJson, signed, tail, thought, typedLength } from "../lib/text";
+import { pilotName, signed, tail, thought, typedLength } from "../lib/text";
 
 const DEG = 180 / Math.PI;
 
+function clockText(t: number) {
+  const m = Math.floor(t / 60);
+  const s = t - m * 60;
+  return `T+ ${String(m).padStart(2, "0")}:${s.toFixed(1).padStart(4, "0")}`;
+}
+
 export function Overlay({ ep, label, compact }: { ep: Episode; label?: string; compact?: boolean }) {
   const c = useClock();
-  const t = c.time;
+  const t = Math.min(c.time, ep.duration);
   const s = sampleAt(ep, t);
   const maxTurns = Number(ep.header.config.tier.max_turns ?? 30);
-  const timeLeft = Math.max(0, maxTurns * interval(ep) - Math.min(t, ep.duration));
-  const ended = t >= ep.duration;
+  const timeLeft = Math.max(0, maxTurns * interval(ep) - t);
+  const ended = c.time >= ep.duration;
 
   return (
-    <div className="overlay">
+    <div className={`overlay ${compact ? "compact" : ""}`}>
       <div className="title">
         <div className="pilot">{label ?? pilotName(ep)}</div>
         <div className="sub">
@@ -23,119 +29,167 @@ export function Overlay({ ep, label, compact }: { ep: Episode; label?: string; c
         </div>
       </div>
 
-      <div className="hud">
-        <Row k="T+" v={`${Math.min(t, ep.duration).toFixed(1)} s`} />
-        <Row k="time left" v={`${timeLeft.toFixed(0)} s`} />
-        <Row k="altitude" v={`${s.z.toFixed(1)} m`} />
-        <Row k="down speed" v={`${signed(s.vz, 1)} m/s`} warn={s.z < 30 && s.vz < -2} />
-        <Row k="side speed" v={`${signed(s.vx, 1)} m/s`} />
-        <Row k="tilt" v={`${signed(s.theta * DEG, 1)}°`} warn={Math.abs(s.theta * DEG) > 5 && s.z < 30} />
-        {s.wind !== 0 && <Row k="wind push" v={`${signed(s.wind, 2)} m/s²`} />}
-        <Bar k="throttle" frac={s.throttle} color="#ffb35c" />
-        <Bar k="fuel" frac={s.fuel / ep.fuelCapacity} color="#7cc4ff" />
-        <Gimbal deg={s.gimbal_deg} />
+      <div className="tile">
+        <div className="clock">{clockText(t)}</div>
+        <div className="big">
+          <div>
+            <span>altitude</span>
+            <b>{s.z.toFixed(0)}</b>
+            <i>m</i>
+          </div>
+          <div>
+            <span>{s.vz <= 0 ? "falling" : "climbing"}</span>
+            <b className={s.z < 40 && s.vz < -2 ? "warn" : ""}>{Math.abs(s.vz).toFixed(1)}</b>
+            <i>m/s</i>
+          </div>
+        </div>
+        {!compact && (
+          <div className="small">
+            <span>sideways {signed(s.vx, 1)} m/s</span>
+            <span>tilt {signed(s.theta * DEG, 1)}°</span>
+            <span>time left {timeLeft.toFixed(0)} s</span>
+            {s.wind !== 0 && <span>wind {signed(s.wind, 2)} m/s²</span>}
+          </div>
+        )}
+        <Meter k="throttle" frac={s.throttle} cls="thr" />
+        <Meter k="fuel" frac={s.fuel / ep.fuelCapacity} cls="fuel" />
       </div>
 
-      {!compact && <Reasoning ep={ep} t={t} />}
-      {compact && <ReasoningLine ep={ep} t={t} />}
-
+      <Tape ep={ep} t={c.time} />
+      <Caption ep={ep} t={c.time} compact={compact} />
       {ended && <EndCard ep={ep} compact={compact} />}
     </div>
   );
 }
 
-function Row({ k, v, warn }: { k: string; v: string; warn?: boolean }) {
-  return (
-    <div className="row">
-      <span>{k}</span>
-      <b className={warn ? "warn" : ""}>{v}</b>
-    </div>
-  );
-}
-
-function Bar({ k, frac, color }: { k: string; frac: number; color: string }) {
+function Meter({ k, frac, cls }: { k: string; frac: number; cls: string }) {
   const f = Math.max(0, Math.min(1, frac));
   return (
-    <div className="bar">
+    <div className="meter">
       <span>{k}</span>
       <div className="track">
-        <div className="fill" style={{ width: `${f * 100}%`, background: color }} />
+        <div className={`fill ${cls}`} style={{ width: `${f * 100}%` }} />
       </div>
       <b>{Math.round(f * 100)}%</b>
     </div>
   );
 }
 
-function Gimbal({ deg }: { deg: number }) {
-  // ±10° nozzle range shown as a needle
-  const x = Math.max(-1, Math.min(1, deg / 10));
+/**
+ * Altitude tape, like an aircraft's: the rocket's height in the middle, and the model's
+ * prediction for one second later as a band as wide as the tolerance it's graded against.
+ */
+function Tape({ ep, t }: { ep: Episode; t: number }) {
+  const now = Math.min(t, ep.duration);
+  const s = sampleAt(ep, now);
+  const tol = ep.header.config.sim.pred_tol_alt ?? 10;
+  const H = 300;
+  const W = 120;
+  const span = 120; // metres shown top to bottom
+  const y = (alt: number) => H / 2 - ((alt - s.z) / span) * H;
+  const ticks: number[] = [];
+  for (let a = Math.ceil((s.z - span / 2) / 10) * 10; a <= s.z + span / 2; a += 10) if (a >= 0) ticks.push(a);
+
+  const i = turnIndexAt(ep, now);
+  const cur = i >= 0 ? ep.turns[i] : null;
+  const prev = i >= 1 ? ep.turns[i - 1] : null;
+  const since = cur ? now - cur.t : 1;
+  const showPrev = prev?.prediction && prev.hit !== null && since < 0.9 && t <= ep.duration;
+  const band = (alt: number, cls: string, opacity = 1) => {
+    const top = Math.max(0, Math.min(H, y(alt + tol)));
+    const bot = Math.max(0, Math.min(H, y(alt - tol)));
+    if (bot - top < 1) return null;
+    return (
+      <g className={cls} opacity={opacity}>
+        <rect x={34} y={top} width={W - 40} height={bot - top} rx={3} />
+        {y(alt) > 0 && y(alt) < H && <line x1={34} x2={W - 6} y1={y(alt)} y2={y(alt)} />}
+      </g>
+    );
+  };
+
   return (
-    <div className="bar">
-      <span>nozzle</span>
-      <div className="track gimbal">
-        <div className="mid" />
-        <div className="needle" style={{ left: `${50 + x * 50}%` }} />
+    <div className="tape">
+      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`}>
+        <defs>
+          <linearGradient id="tapefade" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" stopColor="#fff" stopOpacity="0" />
+            <stop offset="0.18" stopColor="#fff" stopOpacity="1" />
+            <stop offset="0.82" stopColor="#fff" stopOpacity="1" />
+            <stop offset="1" stopColor="#fff" stopOpacity="0" />
+          </linearGradient>
+          <mask id="tapemask">
+            <rect width={W} height={H} fill="url(#tapefade)" />
+          </mask>
+        </defs>
+        <g mask="url(#tapemask)">
+          <line className="spine" x1={30} x2={30} y1={0} y2={H} />
+          {ticks.map((a) => (
+            <g key={a} className="tick">
+              <line x1={a % 50 === 0 ? 20 : 25} x2={30} y1={y(a)} y2={y(a)} />
+              {a % 50 === 0 && (
+                <text x={16} y={y(a) + 3.5} textAnchor="end">
+                  {a}
+                </text>
+              )}
+            </g>
+          ))}
+          {showPrev && prev?.prediction && band(prev.prediction.alt_m, prev.hit ? "band hit" : "band miss", 1 - since / 0.9)}
+          {cur?.prediction && t <= ep.duration && band(cur.prediction.alt_m, "band pending", 0.35 + 0.65 * cur.prediction.confidence)}
+        </g>
+        {/* the rocket now */}
+        <g className="now">
+          <path d={`M30 ${H / 2} l8 -6 v12 z`} />
+          <line x1={38} x2={W - 6} y1={H / 2} y2={H / 2} />
+        </g>
+      </svg>
+      <div className="tapelabel">
+        {cur?.prediction && t <= ep.duration ? (
+          <>
+            <b>in 1 s:</b> {cur.prediction.alt_m.toFixed(0)} m, {Math.round(cur.prediction.confidence * 100)}% sure
+          </>
+        ) : (
+          ""
+        )}
       </div>
-      <b>{signed(deg, 1)}°</b>
-    </div>
-  );
-}
-
-function Reasoning({ ep, t }: { ep: Episode; t: number }) {
-  const i = turnIndexAt(ep, Math.min(t, ep.duration));
-  const turn = i >= 0 ? ep.turns[i] : null;
-  if (!turn) return null;
-  const since = t - turn.t;
-  const think = tail(thought(turn), 700);
-  const json = replyJson(turn);
-  const shown = think.slice(0, typedLength(think, since, interval(ep)));
-  const typedDone = shown.length >= think.length;
-  return (
-    <div className="reasoning">
-      <div className="head">turn {turn.turn + 1}</div>
-      {ep.scripted ? (
-        <div className="think dim">scripted controller: no words, just maths</div>
-      ) : think ? (
-        <div className="think">
-          {shown}
-          {!typedDone && <span className="caret">▍</span>}
+      {showPrev && prev?.pred_error && (
+        <div className={`verdict ${prev.hit ? "hit" : "miss"}`}>
+          {prev.hit ? "✓ right" : "✗ wrong"}, off by {Math.abs(prev.pred_error.alt_m).toFixed(1)} m
         </div>
-      ) : (
-        <div className="think dim">(no reasoning written this turn)</div>
       )}
-      {(typedDone || ep.scripted) && (
-        <>
-          {json && !ep.scripted && <div className="json">{json}</div>}
-          <div className="action">{actionSummary(turn)}</div>
-          <div className="predict">{predictionSummary(turn)}</div>
-        </>
-      )}
-      <PreviousResult ep={ep} index={i} />
     </div>
   );
 }
 
-function ReasoningLine({ ep, t }: { ep: Episode; t: number }) {
-  const i = turnIndexAt(ep, Math.min(t, ep.duration));
+function Caption({ ep, t, compact }: { ep: Episode; t: number; compact?: boolean }) {
+  if (t > ep.duration) return null;
+  const i = turnIndexAt(ep, t);
   const turn = i >= 0 ? ep.turns[i] : null;
   if (!turn) return null;
-  const think = tail(thought(turn), 220);
-  const shown = think.slice(0, typedLength(think, t - turn.t, interval(ep)));
+  const words = ep.scripted ? "" : tail(thought(turn), compact ? 160 : 320);
+  const shown = words.slice(0, typedLength(words, t - turn.t, interval(ep)));
+  const a = turn.action;
+  const steer =
+    a.target_tilt_deg !== null && a.target_tilt_deg !== undefined
+      ? `tilt ${signed(a.target_tilt_deg, 1)}°`
+      : `nozzle ${signed(a.gimbal_deg, 1)}°`;
   return (
-    <div className="reasoning compact">
-      {ep.scripted ? <div className="think dim">scripted controller</div> : <div className="think">{shown || " "}</div>}
-      <div className="action">{actionSummary(turn)}</div>
-    </div>
-  );
-}
-
-function PreviousResult({ ep, index }: { ep: Episode; index: number }) {
-  const prev = index >= 1 ? ep.turns[index - 1] : null;
-  if (!prev?.prediction || !prev.pred_error || prev.hit === null) return null;
-  return (
-    <div className={`last ${prev.hit ? "hit" : "miss"}`}>
-      last prediction {prev.hit ? "hit" : "missed"}: alt off by {Math.abs(prev.pred_error.alt_m).toFixed(1)} m, speed by{" "}
-      {Math.abs(prev.pred_error.vz_mps).toFixed(1)} m/s
+    <div className="caption">
+      {ep.scripted ? (
+        <div className="words dim">scripted controller, no words</div>
+      ) : shown ? (
+        <div className="words">
+          {shown}
+          {shown.length < words.length && <span className="caret" />}
+        </div>
+      ) : words ? null : (
+        <div className="words dim">(nothing written this turn)</div>
+      )}
+      <div className="chips">
+        <span className="chip">turn {turn.turn + 1}</span>
+        <span className="chip act">throttle {a.throttle.toFixed(2)}</span>
+        <span className="chip act">{steer}</span>
+        {!turn.format_ok && <span className="chip bad">reply unreadable</span>}
+      </div>
     </div>
   );
 }
@@ -147,31 +201,31 @@ function EndCard({ ep, compact }: { ep: Episode; compact?: boolean }) {
   const hits = ep.turns.filter((t) => t.hit === true).length;
   const graded = ep.turns.filter((t) => t.hit !== null && t.prediction).length;
   return (
-    <div className={`endcard ${good ? "good" : "bad"} ${compact ? "compact" : ""}`}>
+    <div className={`endcard ${good ? "good" : "bad"}`}>
       <div className="outcome">{label}</div>
-      {!compact && r && (
-        <div className="details">
-          {r.touchdown && <div>touchdown at {r.touchdown.impact_speed.toFixed(1)} m/s, {Math.abs(r.touchdown.x).toFixed(1)} m from centre</div>}
-          <div>fuel used {(((r.fuel_start - r.fuel_end) / ep.fuelCapacity) * 100).toFixed(0)}%</div>
+      {r && (
+        <div className="facts">
+          {r.touchdown && <span>touchdown {r.touchdown.impact_speed.toFixed(1)} m/s</span>}
+          {r.touchdown && <span>{Math.abs(r.touchdown.x).toFixed(1)} m from centre</span>}
           {graded > 0 && (
-            <div>
-              predictions within tolerance {hits}/{graded}
-            </div>
+            <span>
+              predictions right {hits}/{graded}
+            </span>
           )}
-          <div className="reward">
-            {(["landing", "fuel", "prediction", "calibration"] as const).map((k) => (
-              <div key={k} className="rbar">
-                <span>{k}</span>
-                <div className="track">
-                  <div className="fill" style={{ width: `${Math.max(0, Math.min(1, r.reward[k])) * 100}%` }} />
-                </div>
-                <b>{r.reward[k].toFixed(2)}</b>
+          <span>reward {r.reward.total.toFixed(2)}</span>
+        </div>
+      )}
+      {!compact && r && (
+        <div className="reward">
+          {(["landing", "fuel", "prediction", "calibration"] as const).map((k) => (
+            <div key={k} className="meter">
+              <span>{k}</span>
+              <div className="track">
+                <div className="fill" style={{ width: `${Math.max(0, Math.min(1, r.reward[k])) * 100}%` }} />
               </div>
-            ))}
-            <div className="total">
-              reward <b>{r.reward.total.toFixed(3)}</b>
+              <b>{r.reward[k].toFixed(2)}</b>
             </div>
-          </div>
+          ))}
         </div>
       )}
     </div>

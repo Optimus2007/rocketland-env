@@ -2,7 +2,7 @@
 // 3D frame and a 2D version of the HUD into one canvas and record that canvas.
 
 import { type Episode, interval, outcomeLabel, sampleAt, turnIndexAt } from "./replay";
-import { actionSummary, pilotName, signed, tail, thought, typedLength } from "./text";
+import { actionSummary, pilotName, tail, thought, typedLength } from "./text";
 
 export type RecordShape = "portrait" | "landscape";
 
@@ -34,7 +34,7 @@ export function panelRects(shape: RecordShape, n: number): PanelRect[] {
   ];
 }
 
-const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+const FONT = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const MONO = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
 
 function wrap(ctx: CanvasRenderingContext2D, text: string, maxW: number): string[] {
@@ -58,93 +58,212 @@ function box(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: 
   ctx.fill();
 }
 
-/** Draw one panel's HUD, thought and end tag. `u` is one design unit in pixels. */
+const C = {
+  text: "#eef1f6",
+  muted: "#8b93a3",
+  faint: "#5b6373",
+  hoop: "#59d0ff",
+  hit: "#3ddc84",
+  miss: "#ff6b5a",
+  thr: "#ffb35c",
+  fuel: "#7cc4ff",
+  glass: "rgba(8,11,18,0.62)",
+};
+
+/** Draw one panel's overlay, matching the on screen one. `u` is one design pixel. */
 export function drawPanel(ctx: CanvasRenderingContext2D, ep: Episode, t: number, r: PanelRect, label?: string) {
-  const u = Math.min(r.w, r.h * 0.75) / 540;
-  const pad = 22 * u;
-  const s = sampleAt(ep, t);
+  // big enough to read on a phone: a 1080 wide frame gets about 2.5x the screen sizes
+  const u = Math.min(r.w / 430, r.h / 520);
+  const now = Math.min(t, ep.duration);
+  const s = sampleAt(ep, now);
   ctx.save();
   ctx.beginPath();
   ctx.rect(r.x, r.y, r.w, r.h);
   ctx.clip();
+  ctx.textBaseline = "alphabetic";
+  ctx.shadowColor = "rgba(0,0,0,0.6)";
+  ctx.shadowBlur = 3 * u;
 
   // name, top left
-  ctx.fillStyle = "rgba(10,12,16,0.55)";
-  ctx.font = `700 ${26 * u}px ${FONT}`;
-  const name = label ?? pilotName(ep);
-  const nameW = ctx.measureText(name).width;
-  box(ctx, r.x + pad, r.y + pad, nameW + 28 * u, 66 * u, 12 * u);
-  ctx.fillStyle = "#ffffff";
-  ctx.textBaseline = "top";
-  ctx.fillText(name, r.x + pad + 14 * u, r.y + pad + 10 * u);
-  ctx.font = `400 ${16 * u}px ${FONT}`;
-  ctx.fillStyle = "#c9d1d9";
-  ctx.fillText(`${ep.header.tier} tier · seed ${ep.header.seed}`, r.x + pad + 14 * u, r.y + pad + 42 * u);
+  const x0 = r.x + 20 * u;
+  ctx.fillStyle = C.text;
+  ctx.font = `650 ${22 * u}px ${FONT}`;
+  ctx.fillText(label ?? pilotName(ep), x0, r.y + 40 * u);
+  ctx.fillStyle = C.muted;
+  ctx.font = `500 ${12 * u}px ${FONT}`;
+  ctx.fillText(`${ep.header.tier} tier · seed ${ep.header.seed}`.toUpperCase(), x0, r.y + 60 * u);
+  ctx.shadowBlur = 0;
 
-  // telemetry, top right
-  const lines = [
-    `T+${Math.min(t, ep.duration).toFixed(1)} s`,
-    `alt ${s.z.toFixed(0)} m`,
-    `vz ${signed(s.vz, 1)} m/s`,
-    `tilt ${signed((s.theta * 180) / Math.PI, 1)}°`,
-    `fuel ${Math.round((s.fuel / ep.fuelCapacity) * 100)}%`,
-  ];
-  ctx.font = `500 ${18 * u}px ${MONO}`;
-  const tw = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 28 * u;
-  const th = lines.length * 26 * u + 18 * u;
-  ctx.fillStyle = "rgba(10,12,16,0.55)";
-  box(ctx, r.x + r.w - pad - tw, r.y + pad, tw, th, 12 * u);
-  ctx.fillStyle = "#ffffff";
-  lines.forEach((l, i) => ctx.fillText(l, r.x + r.w - pad - tw + 14 * u, r.y + pad + 10 * u + i * 26 * u));
+  // telemetry tile, top right
+  const tw = 210 * u;
+  const th = 120 * u;
+  const tx = r.x + r.w - tw - 16 * u;
+  const ty = r.y + 16 * u;
+  ctx.fillStyle = C.glass;
+  box(ctx, tx, ty, tw, th, 12 * u);
+  const m = Math.floor(now / 60);
+  ctx.fillStyle = C.muted;
+  ctx.font = `500 ${13 * u}px ${MONO}`;
+  ctx.fillText(`T+ ${String(m).padStart(2, "0")}:${(now - m * 60).toFixed(1).padStart(4, "0")}`, tx + 14 * u, ty + 24 * u);
+  const col = (cx: number, head: string, value: string, unit: string, warn = false) => {
+    ctx.fillStyle = C.muted;
+    ctx.font = `600 ${10 * u}px ${FONT}`;
+    ctx.fillText(head.toUpperCase(), cx, ty + 44 * u);
+    ctx.fillStyle = warn ? C.miss : C.text;
+    ctx.font = `600 ${26 * u}px ${MONO}`;
+    ctx.fillText(value, cx, ty + 72 * u);
+    const vw = ctx.measureText(value).width;
+    ctx.fillStyle = C.faint;
+    ctx.font = `500 ${11 * u}px ${FONT}`;
+    ctx.fillText(unit, cx + vw + 4 * u, ty + 72 * u);
+  };
+  col(tx + 14 * u, "altitude", s.z.toFixed(0), "m");
+  col(tx + 110 * u, s.vz <= 0 ? "falling" : "climbing", Math.abs(s.vz).toFixed(1), "m/s", s.z < 40 && s.vz < -2);
+  const bar = (y: number, name: string, f: number, color: string) => {
+    ctx.fillStyle = C.muted;
+    ctx.font = `500 ${11 * u}px ${FONT}`;
+    ctx.fillText(name, tx + 14 * u, y + 4 * u);
+    ctx.fillStyle = "rgba(255,255,255,0.1)";
+    box(ctx, tx + 72 * u, y, tw - 86 * u, 4 * u, 2 * u);
+    ctx.fillStyle = color;
+    box(ctx, tx + 72 * u, y, (tw - 86 * u) * Math.max(0, Math.min(1, f)), 4 * u, 2 * u);
+  };
+  bar(ty + 92 * u, "throttle", s.throttle, C.thr);
+  bar(ty + 108 * u, "fuel", s.fuel / ep.fuelCapacity, C.fuel);
 
-  // throttle bar under the telemetry
-  const by = r.y + pad + th + 10 * u;
-  ctx.fillStyle = "rgba(10,12,16,0.55)";
-  box(ctx, r.x + r.w - pad - tw, by, tw, 14 * u, 7 * u);
-  ctx.fillStyle = "#ffb35c";
-  box(ctx, r.x + r.w - pad - tw, by, tw * Math.max(0, Math.min(1, s.throttle)), 14 * u, 7 * u);
-
-  // the model's words, bottom
-  const i = turnIndexAt(ep, Math.min(t, ep.duration));
-  const turn = i >= 0 ? ep.turns[i] : null;
-  if (turn && t < ep.duration) {
-    const words = ep.scripted ? "scripted controller: no words, just maths" : tail(thought(turn), 260);
-    const shown = ep.scripted ? words : words.slice(0, typedLength(words, t - turn.t, interval(ep)));
-    ctx.font = `400 ${19 * u}px ${FONT}`;
-    const maxW = r.w - 2 * pad - 28 * u;
-    let wrapped = wrap(ctx, shown || " ", maxW);
-    if (wrapped.length > 4) wrapped = wrapped.slice(wrapped.length - 4);
-    const act = actionSummary(turn);
-    const bh = wrapped.length * 26 * u + 52 * u;
-    const y0 = r.y + r.h - pad - bh - 24 * u; // room for the footer link
-    ctx.fillStyle = "rgba(10,12,16,0.62)";
-    box(ctx, r.x + pad, y0, r.w - 2 * pad, bh, 12 * u);
-    ctx.fillStyle = ep.scripted ? "#9aa4ae" : "#f0f3f6";
-    wrapped.forEach((l, k) => ctx.fillText(l, r.x + pad + 14 * u, y0 + 12 * u + k * 26 * u));
-    ctx.font = `600 ${17 * u}px ${MONO}`;
-    ctx.fillStyle = "#ffc35a";
-    ctx.fillText(act, r.x + pad + 14 * u, y0 + 16 * u + wrapped.length * 26 * u);
+  // altitude tape, left middle
+  const i = turnIndexAt(ep, now);
+  const cur = i >= 0 ? ep.turns[i] : null;
+  const prev = i >= 1 ? ep.turns[i - 1] : null;
+  const since = cur ? now - cur.t : 1;
+  const tol = ep.header.config.sim.pred_tol_alt ?? 10;
+  const H = 300 * u;
+  const tx0 = r.x + 44 * u;
+  const tyc = r.y + r.h * 0.5;
+  const span = 120;
+  const ty0 = tyc - H / 2;
+  const yOf = (alt: number) => tyc - ((alt - s.z) / span) * H;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(r.x, ty0, r.w, H);
+  ctx.clip();
+  ctx.strokeStyle = "rgba(255,255,255,0.35)";
+  ctx.lineWidth = 1 * u;
+  ctx.beginPath();
+  ctx.moveTo(tx0, ty0);
+  ctx.lineTo(tx0, ty0 + H);
+  ctx.stroke();
+  ctx.font = `500 ${10 * u}px ${MONO}`;
+  ctx.textAlign = "right";
+  for (let a = Math.ceil((s.z - span / 2) / 10) * 10; a <= s.z + span / 2; a += 10) {
+    if (a < 0) continue;
+    const y = yOf(a);
+    ctx.strokeStyle = "rgba(255,255,255,0.45)";
+    ctx.beginPath();
+    ctx.moveTo(tx0 - (a % 50 === 0 ? 10 : 5) * u, y);
+    ctx.lineTo(tx0, y);
+    ctx.stroke();
+    if (a % 50 === 0) {
+      ctx.fillStyle = "rgba(255,255,255,0.6)";
+      ctx.fillText(String(a), tx0 - 14 * u, y + 3.5 * u);
+    }
+  }
+  ctx.textAlign = "left";
+  const band = (alt: number, color: string, alpha: number) => {
+    const top = yOf(alt + tol);
+    const bot = yOf(alt - tol);
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = color + "2e";
+    box(ctx, tx0 + 4 * u, top, 80 * u, bot - top, 3 * u);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.5 * u;
+    ctx.setLineDash([3 * u, 3 * u]);
+    ctx.beginPath();
+    ctx.moveTo(tx0 + 4 * u, yOf(alt));
+    ctx.lineTo(tx0 + 90 * u, yOf(alt));
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+  };
+  const live = t <= ep.duration;
+  if (live && prev?.prediction && prev.hit !== null && since < 0.9) band(prev.prediction.alt_m, prev.hit ? C.hit : C.miss, 1 - since / 0.9);
+  if (live && cur?.prediction) band(cur.prediction.alt_m, C.hoop, 0.35 + 0.65 * cur.prediction.confidence);
+  ctx.restore();
+  ctx.fillStyle = "#fff";
+  ctx.beginPath();
+  ctx.moveTo(tx0, tyc);
+  ctx.lineTo(tx0 + 8 * u, tyc - 6 * u);
+  ctx.lineTo(tx0 + 8 * u, tyc + 6 * u);
+  ctx.fill();
+  ctx.strokeStyle = "#fff";
+  ctx.lineWidth = 1.5 * u;
+  ctx.beginPath();
+  ctx.moveTo(tx0 + 8 * u, tyc);
+  ctx.lineTo(tx0 + 90 * u, tyc);
+  ctx.stroke();
+  ctx.font = `500 ${11.5 * u}px ${MONO}`;
+  if (live && cur?.prediction) {
+    ctx.fillStyle = C.hoop;
+    ctx.fillText(`in 1 s: ${cur.prediction.alt_m.toFixed(0)} m, ${Math.round(cur.prediction.confidence * 100)}% sure`, tx0, ty0 + H + 18 * u);
+  }
+  if (live && prev?.prediction && prev.pred_error && prev.hit !== null && since < 0.9) {
+    ctx.fillStyle = prev.hit ? C.hit : C.miss;
+    ctx.fillText(`${prev.hit ? "✓ right" : "✗ wrong"}, off by ${Math.abs(prev.pred_error.alt_m).toFixed(1)} m`, tx0, ty0 + H + 36 * u);
   }
 
-  // outcome tag at the end
+  // the model's words and its action, bottom centre
+  if (cur && live) {
+    const words = ep.scripted ? "scripted controller, no words" : tail(thought(cur), 220);
+    const shown = ep.scripted ? words : words.slice(0, typedLength(words, now - cur.t, interval(ep)));
+    ctx.font = `400 ${17 * u}px ${FONT}`;
+    const maxW = r.w - 60 * u;
+    let lines = shown ? wrap(ctx, shown, maxW) : [];
+    if (lines.length > 3) lines = lines.slice(lines.length - 3);
+    const chips = actionSummary(cur);
+    const lh = 24 * u;
+    const base = r.y + r.h - 56 * u;
+    if (lines.length) {
+      const bw = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 24 * u;
+      const bh = lines.length * lh + 12 * u;
+      ctx.fillStyle = "rgba(5,7,12,0.55)";
+      box(ctx, r.x + r.w / 2 - bw / 2, base - bh - 10 * u, bw, bh, 8 * u);
+      ctx.fillStyle = ep.scripted ? C.muted : C.text;
+      ctx.textAlign = "center";
+      lines.forEach((l, k) => ctx.fillText(l, r.x + r.w / 2, base - bh - 10 * u + 6 * u + (k + 0.8) * lh));
+    }
+    ctx.textAlign = "center";
+    ctx.font = `500 ${12.5 * u}px ${MONO}`;
+    ctx.fillStyle = "#ffd49a";
+    ctx.fillText(chips, r.x + r.w / 2, base + 12 * u);
+    ctx.textAlign = "left";
+  }
+
+  // outcome at the end
   if (t >= ep.duration && ep.result) {
     const tag = outcomeLabel(ep);
     const good = ep.result.outcome === "success";
-    ctx.font = `800 ${46 * u}px ${FONT}`;
-    const w = ctx.measureText(tag).width + 56 * u;
-    const h = 82 * u;
+    ctx.font = `750 ${44 * u}px ${FONT}`;
+    const w = Math.max(ctx.measureText(tag).width + 64 * u, 300 * u);
+    const h = 96 * u;
     const cx = r.x + r.w / 2 - w / 2;
-    const cy = r.y + r.h * 0.42 - h / 2;
-    ctx.fillStyle = "rgba(10,12,16,0.78)";
-    box(ctx, cx, cy, w, h, 16 * u);
-    ctx.strokeStyle = good ? "#3ddc84" : "#ff7a45";
-    ctx.lineWidth = 4 * u;
-    ctx.beginPath();
-    ctx.roundRect(cx, cy, w, h, 16 * u);
-    ctx.stroke();
-    ctx.fillStyle = "#ffffff";
-    ctx.textBaseline = "middle";
-    ctx.fillText(tag, cx + 28 * u, cy + h / 2 + 2 * u);
+    const cy = r.y + r.h * 0.1;
+    ctx.fillStyle = "rgba(8,11,18,0.72)";
+    box(ctx, cx, cy, w, h, 14 * u);
+    ctx.textAlign = "center";
+    ctx.fillStyle = good ? C.hit : "#ff9a6b";
+    ctx.fillText(tag, r.x + r.w / 2, cy + 54 * u);
+    const hits = ep.turns.filter((x) => x.hit === true).length;
+    const graded = ep.turns.filter((x) => x.hit !== null && x.prediction).length;
+    const facts = [
+      ep.result.touchdown ? `touchdown ${ep.result.touchdown.impact_speed.toFixed(1)} m/s` : "",
+      graded ? `predictions right ${hits}/${graded}` : "",
+    ]
+      .filter(Boolean)
+      .join("   ·   ");
+    ctx.fillStyle = C.muted;
+    ctx.font = `500 ${13 * u}px ${FONT}`;
+    ctx.fillText(facts, r.x + r.w / 2, cy + 80 * u);
+    ctx.textAlign = "left";
   }
   ctx.restore();
 }

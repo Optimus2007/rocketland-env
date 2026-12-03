@@ -6,10 +6,10 @@ Live at https://optimus2007.github.io/rocketland-env/
 What you see:
 
 * the rocket, posed from the logged state every 0.05 s, with a flame that follows throttle and nozzle angle
-* a see through **ghost rocket** at the altitude the model predicted for the end of the turn. The fainter it is, the less sure the model was. When the turn ends it flashes green if the prediction was within tolerance and red if not
-* the model's own words for each turn, typed out, and the action it sent
-* wind as drifting specks (medium and hard tiers), a trail of the path flown, dust on touchdown
-* a score card at the end with the reward split into its parts
+* the model's prediction as a **ring** hung where it said the rocket would be one second later. The brighter the ring, the more sure it was. When the second is up the ring flashes green if the prediction was within tolerance and red if not
+* an **altitude tape** on the left, like an aircraft's, with the prediction drawn as a band exactly as wide as the tolerance it's graded against
+* a telemetry tile, and the model's own words for each turn as captions with the action it sent
+* wind as streaks (medium and hard tiers), dust kicked up by the engine near the ground, and a score card at the end
 
 Pick a pair from "same start, two pilots" to watch two flights side by side in sync, or
 open any replay file of your own from the picker (or drag it onto the page).
@@ -33,5 +33,6 @@ The flights that ship with the site are picked in `analysis/export_viewer.py`:
 
     uv run python -m analysis.export_viewer
 
-Built with Vite, React, three.js and React Three Fiber. The rocket is made from simple
-shapes in code, so there are no model files.
+Built with Vite, React, three.js, React Three Fiber and postprocessing (bloom and filmic
+tone mapping). The rocket, ground and pad are all made in code, so the site loads no model
+or image files.

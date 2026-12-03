@@ -12,7 +12,7 @@ RocketLand is a small physics simulator turned into a test (and a training groun
 
 Then the simulator moves the rocket forward one second and tells the model how its prediction went. A landing counts only if the rocket touches down slowly, upright and on the pad. There's no judge model and nothing to argue with, just physics.
 
-**Watch the flights in 3D** in the [replay viewer](https://optimus2007.github.io/rocketland-env/). The see through rocket is where the model said it would be one second later. It flashes green when the model was right and red when it wasn't.
+**Watch the flights in 3D** in the [replay viewer](https://optimus2007.github.io/rocketland-env/). Each second the model hangs a ring where it says the rocket will be one second later. The ring flashes green if it was right and red if it wasn't, and the model's own words run underneath as captions.
 
 Asking for a prediction every turn is the point. Most benchmarks only check whether the model reached its goal. Here we can also see whether it understood what was happening on the way down, which turns out to be a different skill.
 
