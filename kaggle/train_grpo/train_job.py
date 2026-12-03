@@ -15,7 +15,7 @@ OUT = f"{WORK}/out"
 MODEL = "Qwen/Qwen3-1.7B"
 TRAIN_ARGS = (
     "--tier short --steps 40 --seeds-per-step 4 --group-size 8 --turns-per-episode 4 "
-    "--eval-every 10 --eval-episodes 50"
+    "--eval-every 20 --eval-episodes 50"
 )
 
 
@@ -49,7 +49,7 @@ sh(
 )
 sh(
     f"cd {SRC} && python -m train.eval_local --model {MODEL} --adapter {OUT}/grpo/adapter_final "
-    f"--label 'Qwen3-1.7B + GRPO' --tiers short --n 200 --out-root {OUT} --dtype {dtype}"
+    f"--label 'Qwen3-1.7B + GRPO' --tiers short --n 100 --out-root {OUT} --dtype {dtype}"
 )
 shutil.rmtree(f"{OUT}/grpo/adapters", ignore_errors=True)  # keep only the final adapter
 shutil.rmtree(SRC, ignore_errors=True)

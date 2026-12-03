@@ -47,3 +47,19 @@ def test_samples_carry_the_flight_advantage():
     assert len(samples) <= kept * 4 * 3  # at most 3 turns per flight
     advs = {round(s.advantage, 6) for s in samples}
     assert any(a > 0 for a in advs) and any(a < 0 for a in advs)
+
+
+def test_distinct_first_replies_flags_a_group_that_never_explores():
+    from train.grpo import distinct_first_replies
+
+    def same(batch):
+        return [_reply(0.45) for _ in batch]
+
+    runs = run_batch(same, TIERS["short"], [7], samples_per_seed=4)
+    assert distinct_first_replies(runs) == 1.0
+
+    def varied(batch):
+        return [_reply(round(0.1 * i, 1)) for i, _ in enumerate(batch)]
+
+    runs = run_batch(varied, TIERS["short"], [7], samples_per_seed=4)
+    assert distinct_first_replies(runs) == 4.0

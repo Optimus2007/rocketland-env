@@ -75,6 +75,15 @@ class Sample:
     advantage: float
 
 
+def distinct_first_replies(runs: list[EpisodeRun]) -> float:
+    """Mean number of different first-turn replies per group (1.0 means no exploration)."""
+    groups: dict[int, set[str]] = {}
+    for r in runs:
+        if r.turns:
+            groups.setdefault(r.seed, set()).add(r.turns[0].reply)
+    return float(np.mean([len(g) for g in groups.values()])) if groups else 0.0
+
+
 def build_samples(
     runs: list[EpisodeRun], tokenizer, group_size: int, turns_per_episode: int, rng
 ) -> tuple[list[Sample], int]:
@@ -135,9 +144,10 @@ class Trainer:
             seed=cfg.seed,
             enforce_eager=not two_gpus,  # CUDA graphs cost memory we don't have on one GPU
         )
-        self.sampling = SamplingParams(
-            temperature=cfg.temperature, max_tokens=cfg.max_new_tokens, seed=cfg.seed
-        )
+        # No per-request seed: with one, the 8 copies of the same prompt in a group all
+        # sample the exact same reply, every reward ties and GRPO has nothing to learn from.
+        # The engine seed above keeps runs reproducible.
+        self.sampling = SamplingParams(temperature=cfg.temperature, max_tokens=cfg.max_new_tokens)
         self.tokenizer = AutoTokenizer.from_pretrained(cfg.model)
         base = AutoModelForCausalLM.from_pretrained(cfg.model, torch_dtype=dtype).to(self.device)
         base.gradient_checkpointing_enable()
@@ -180,9 +190,7 @@ class Trainer:
         ]
         params = self.sampling
         if temperature is not None:
-            params = SamplingParams(
-                temperature=temperature, max_tokens=self.cfg.max_new_tokens, seed=self.cfg.seed
-            )
+            params = SamplingParams(temperature=temperature, max_tokens=self.cfg.max_new_tokens)
         outs = self.llm.generate(prompts, params, lora_request=self.lora_request, use_tqdm=False)
         return [o.outputs[0].text for o in outs]
 
@@ -286,6 +294,7 @@ class Trainer:
                 "format_errors": float(np.mean([r.format_error_rate for r in rewards])),
                 "outcomes": _count(r.result.outcome.value for r in runs),
                 "groups_kept": kept,
+                "distinct_first_replies": distinct_first_replies(runs),
                 **stats,
                 "rollout_s": round(t_roll, 1),
                 "step_s": round(time.time() - t0, 1),
