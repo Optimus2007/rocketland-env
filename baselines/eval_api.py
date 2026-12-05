@@ -285,14 +285,23 @@ def main() -> None:
             futures = [
                 pool.submit(run_one, client, tier, s, run_dir, 0, args.action_mode) for s in seeds
             ]
-            for f in futures:
-                r = f.result()
+            for s, f in zip(seeds, futures, strict=True):
+                try:
+                    r = f.result()
+                except Exception as e:  # out of daily quota and the like: say so now
+                    print(f"  {model} {tier.name} seed {s}: failed, {e!s:.200}", flush=True)
+                    continue
                 results.append(r)
                 print(
                     f"  {model} {tier.name} seed {r.seed}: {r.outcome.value}, {r.turns} turns",
                     flush=True,
                 )
 
+        if len(results) < len(seeds):
+            # partial run (usually a daily quota): keep the episodes and the cache, but
+            # don't write a summary yet. Running the same command again resumes it.
+            print(f"{model}: {len(results)}/{len(seeds)} episodes done, run again to finish")
+            continue
         summary = {
             "run_name": run_name,
             "policy": "api",
