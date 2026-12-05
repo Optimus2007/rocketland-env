@@ -57,6 +57,22 @@ class GRPOConfig:
     vllm_memory: float = 0.0  # 0 = pick: 0.85 with a second GPU for training, else 0.5
     dtype: str = "bfloat16"  # float16 on a T4
     max_model_len: int = 4096
+    init_adapter: str = ""  # start from this LoRA adapter (the SFT warm start), not from zero
+
+
+LORA_TARGETS = ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
+
+
+def lora_config(rank: int, alpha: int):
+    from peft import LoraConfig
+
+    return LoraConfig(
+        r=rank,
+        lora_alpha=alpha,
+        lora_dropout=0.0,
+        target_modules=LORA_TARGETS,
+        task_type="CAUSAL_LM",
+    )
 
 
 def group_advantages(rewards: list[float], eps: float = 1e-4) -> list[float] | None:
@@ -115,7 +131,7 @@ def build_samples(
 class Trainer:
     def __init__(self, cfg: GRPOConfig, out: Path) -> None:
         import torch
-        from peft import LoraConfig, get_peft_model
+        from peft import PeftModel, get_peft_model
         from transformers import AutoModelForCausalLM, AutoTokenizer
         from vllm import LLM, SamplingParams
 
@@ -152,22 +168,10 @@ class Trainer:
         base = AutoModelForCausalLM.from_pretrained(cfg.model, torch_dtype=dtype).to(self.device)
         base.gradient_checkpointing_enable()
         base.enable_input_require_grads()
-        lora = LoraConfig(
-            r=cfg.lora_rank,
-            lora_alpha=cfg.lora_alpha,
-            lora_dropout=0.0,
-            target_modules=[
-                "q_proj",
-                "k_proj",
-                "v_proj",
-                "o_proj",
-                "gate_proj",
-                "up_proj",
-                "down_proj",
-            ],
-            task_type="CAUSAL_LM",
-        )
-        self.model = get_peft_model(base, lora)
+        if cfg.init_adapter:
+            self.model = PeftModel.from_pretrained(base, cfg.init_adapter, is_trainable=True)
+        else:
+            self.model = get_peft_model(base, lora_config(cfg.lora_rank, cfg.lora_alpha))
         self.model.print_trainable_parameters()
         params = [p for p in self.model.parameters() if p.requires_grad]
         self.opt = torch.optim.AdamW(params, lr=cfg.lr, weight_decay=0.0)
@@ -176,6 +180,8 @@ class Trainer:
         self.lora_version = 0
         self.metrics_path = out / "metrics.jsonl"
         (out / "config.json").write_text(json.dumps(asdict(cfg), indent=2) + "\n")
+        if cfg.init_adapter:
+            self.sync_adapter(0)  # so the step 0 eval and first rollouts use the warm start
 
     # generation
 
