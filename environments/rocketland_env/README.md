@@ -9,7 +9,8 @@ Source, simulator and baselines: https://github.com/Optimus2007/rocketland-env
 ## Quickstart
 
 ```bash
-uv pip install -e environments/rocketland_env      # from a clone of the repo
+prime env install optimus2007/rocketland-env       # from the Environments Hub
+# or: uv pip install -e environments/rocketland_env   (from a clone of the repo)
 vf-eval rocketland-env -m <model> -b <base_url> -k <API_KEY_ENV> -n 20 -a '{"tier": "easy"}'
 ```
 

@@ -14,7 +14,7 @@ Then the simulator moves the rocket forward one second and tells the model how i
 
 **Watch the flights in 3D** in the [replay viewer](https://optimus2007.github.io/rocketland-env/). Each second the model hangs a ring where it says the rocket will be one second later. The ring flashes green if it was right and red if it wasn't, and the model's own words run underneath as captions.
 
-**Get it:** [trained model on Hugging Face](https://huggingface.co/kungfupanda12/rocketland-qwen3-1.7b) · [viewer on Hugging Face Spaces](https://huggingface.co/spaces/kungfupanda12/rocketland-viewer) · [Verifiers environment](environments/rocketland_env) · [OpenEnv wrapper](openenv_wrapper)
+**Get it:** [trained model on Hugging Face](https://huggingface.co/kungfupanda12/rocketland-qwen3-1.7b) · [viewer on Hugging Face Spaces](https://huggingface.co/spaces/kungfupanda12/rocketland-viewer) · [Verifiers environment on the Environments Hub](https://app.primeintellect.ai/dashboard/environments/optimus2007/rocketland-env) · [OpenEnv wrapper](openenv_wrapper)
 
 Asking for a prediction every turn is the point. Most benchmarks only check whether the model reached its goal. Here we can also see whether it understood what was happening on the way down, which turns out to be a different skill.
 
@@ -84,10 +84,10 @@ uv sync --extra media
 uv run python -m analysis.make_media duel LEFT.jsonl RIGHT.jsonl --out flight.gif
 ```
 
-It also ships as a [Verifiers](https://github.com/PrimeIntellect-ai/verifiers) environment, so RL trainers that speak Verifiers can use it directly:
+It also ships as a [Verifiers](https://github.com/PrimeIntellect-ai/verifiers) environment, so RL trainers that speak Verifiers can use it directly. It's on the [Environments Hub](https://app.primeintellect.ai/dashboard/environments/optimus2007/rocketland-env) too:
 
 ```bash
-uv pip install -e environments/rocketland_env
+prime env install optimus2007/rocketland-env   # or, from this repo: uv pip install -e environments/rocketland_env
 vf-eval rocketland-env -m <model> -b <base_url> -k <API_KEY_ENV> -n 20 -a '{"tier": "easy"}'
 ```
 

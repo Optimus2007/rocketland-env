@@ -2,10 +2,10 @@
 name = "rocketland-env"
 description = "Land a 2D rocket with an LLM as the flight computer. Each turn it predicts its own next state and how sure it is, then sets throttle and gimbal. Graded by a deterministic physics sim."
 tags = ["multi-turn", "control", "physics", "world-model", "calibration", "train", "eval"]
-version = "0.1.0"
+version = "0.1.1"
 requires-python = ">=3.11"
 dependencies = [
-    "verifiers>=0.3.1",
+    "verifiers>=0.3.1,<0.4",
     "rocketland @ git+https://github.com/Optimus2007/rocketland-env.git",
 ]
 
