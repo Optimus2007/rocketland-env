@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=45", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "openenv-rocketland"
+version = "0.1.0"
+description = "RocketLand for OpenEnv: an LLM is the flight computer of a landing rocket"
+requires-python = ">=3.11"
+dependencies = [
+    "openenv-core[core]>=0.3.0",
+    "rocketland @ git+https://github.com/Optimus2007/rocketland-env.git",
+]
+
+[project.scripts]
+server = "rocketland_openenv.server.app:main"
+
+[tool.setuptools]
+include-package-data = true
+packages = ["rocketland_openenv", "rocketland_openenv.server"]
+package-dir = { "rocketland_openenv" = ".", "rocketland_openenv.server" = "server" }

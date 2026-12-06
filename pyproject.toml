@@ -17,6 +17,7 @@ llm = [
     "openai>=3.62.2",
     "verifiers>=0.3.1",
 ]
+openenv = ["openenv-core[core]>=0.3.0"]
 media = [
     "matplotlib>=3.11.2",
     "pillow>=13.0.0",
