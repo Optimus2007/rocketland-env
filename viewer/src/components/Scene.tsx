@@ -14,7 +14,8 @@ import { type Episode, bounds, interval, sampleAt, turnIndexAt } from "../lib/re
 import { groundTexture, padTexture, softDot } from "../lib/textures";
 import { NOZZLE_Y, ROCKET_H, RocketBody, useRocketMaterials } from "./Rocket";
 
-export type CameraMode = "chase" | "side" | "pad" | "orbit";
+// "none" leaves the camera alone, for the launch film which moves it itself
+export type CameraMode = "chase" | "side" | "pad" | "orbit" | "none";
 
 const DEG = Math.PI / 180;
 // low sun just above the horizon, behind and to the left
@@ -58,7 +59,7 @@ export function Scene({ ep, camera }: { ep: Episode; camera: CameraMode }) {
       <Wind ep={ep} />
       <GroundDust ep={ep} />
       <Impact ep={ep} />
-      <CameraRig ep={ep} mode={camera} />
+      {camera !== "none" && <CameraRig ep={ep} mode={camera} />}
       <EffectComposer multisampling={4}>
         <Bloom mipmapBlur luminanceThreshold={1} luminanceSmoothing={0.25} intensity={0.85} radius={0.72} />
         <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
