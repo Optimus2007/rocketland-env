@@ -138,7 +138,7 @@ const SHOTS: Shot[] = [
   },
   {
     id: "explain",
-    dur: 10.5,
+    dur: 12.8,
     files: [F.explain],
     sim: (u) => 0.15 + u,
     cam: ({ u, rocket, aspect }) => {
@@ -273,9 +273,70 @@ function Panel({ shot, ep, panel, style }: { shot: Shot; ep: Episode; panel: num
 
 // ---------------------------------------------------------------- the film
 
+/** What the soundtrack needs to follow the picture, worked out from the same timeline. */
+interface Cues {
+  fps: number;
+  total: number;
+  throttle: number[]; // engine level on screen, per frame (loudest panel)
+  height: number[]; // altitude of that rocket, for the ground rumble
+  events: { t: number; kind: "cut" | "crash" | "touchdown" | "hit" | "miss" }[];
+  shots: { id: string; start: number; dur: number }[];
+}
+
+function cues(eps: Record<string, Episode>): Cues {
+  const total = Math.round(TOTAL * FPS);
+  const throttle: number[] = [];
+  const height: number[] = [];
+  const events: Cues["events"] = [];
+  let prev: { key: string; sim: number; turns: number[] } | null = null;
+  for (let f = 0; f < total; f++) {
+    const time = f / FPS;
+    const { i, shot, u } = shotAt(time);
+    const big = shot.id === "big" ? bigCut(u) : null;
+    const sim = big ? big.sim : shot.sim(u);
+    const list = big ? [eps[shot.files[big.i]]] : shot.files.map((x) => eps[x]);
+    const key = `${i}:${big?.i ?? -1}`;
+    let thr = 0;
+    let h = 1000;
+    for (const ep of list) {
+      const s = sampleAt(ep, Math.min(sim, ep.duration));
+      const on = sim <= ep.duration && s.fuel > 0.01 ? s.throttle : 0;
+      if (on >= thr) {
+        thr = on;
+        h = s.z;
+      }
+    }
+    throttle.push(thr);
+    height.push(h);
+    const turns = list.map((ep) => turnIndexAt(ep, sim));
+    if (prev && prev.key !== key) events.push({ t: time, kind: "cut" });
+    if (prev && prev.key === key) {
+      list.forEach((ep, k) => {
+        const td = ep.result?.touchdown?.t;
+        if (td !== undefined && prev!.sim < td && sim >= td) {
+          events.push({ t: time, kind: ep.result!.outcome === "crash" ? "crash" : "touchdown" });
+        }
+        // a prediction gets graded when the next turn starts
+        if (shot.id === "explain" && turns[k] > prev!.turns[k] && turns[k] >= 1) {
+          const graded = ep.turns[turns[k] - 1];
+          if (graded?.hit !== null && graded?.hit !== undefined) events.push({ t: time, kind: graded.hit ? "hit" : "miss" });
+        }
+      });
+    }
+    prev = { key, sim, turns };
+  }
+  return { fps: FPS, total, throttle, height, events, shots: SHOTS.map((s, i) => ({ id: s.id, start: STARTS[i], dur: s.dur })) };
+}
+
 declare global {
   interface Window {
-    film: { ready: boolean; total: number; fps: number; render: (frame: number) => Promise<void> };
+    film: {
+      ready: boolean;
+      total: number;
+      fps: number;
+      render: (frame: number) => Promise<void>;
+      cues: () => Cues;
+    };
   }
 }
 
@@ -298,6 +359,7 @@ export function Film() {
     let lastCut = -1;
     window.film = {
       ready: true,
+      cues: () => cues(eps),
       total: Math.round(TOTAL * FPS),
       fps: FPS,
       render: async (frame: number) => {
@@ -399,11 +461,11 @@ function Explain({ u, sim, ep }: { u: number; sim: number; ep: Episode }) {
   const replyShown = reply.slice(0, Math.ceil(reply.length * clamp01((since - 0.35) / 0.4)));
   const cut = reply.indexOf("}") + 1; // end of the prediction part
   const graded = prev?.hit !== null && prev?.hit !== undefined && since < 0.95;
-  const second = u >= 5.2;
+  const second = u >= 6;
   return (
     <>
       <Brand u={u + 1} />
-      <div className="caption top left" key={second ? "b" : "a"} style={show(u, second ? 5.2 : 0.2, second ? Infinity : 4.9)}>
+      <div className="caption top left" key={second ? "b" : "a"} style={show(u, second ? 6 : 0.2, second ? Infinity : 5.7)}>
         {second ? (
           <>
             it also has to predict where the rocket will be <em>1 second later</em>
