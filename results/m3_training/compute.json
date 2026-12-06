@@ -1,0 +1,12 @@
+{
+  "hardware": "Kaggle free tier, 2x Tesla T4 (vLLM on one, training on the other)",
+  "seconds": {
+    "sft_copy_scripted_pilot": 5957,
+    "eval_sft_100_flights": 1332,
+    "grpo_40_steps_including_3_evals_of_50": 19911,
+    "eval_sft_grpo_100_flights": 1093,
+    "eval_base_100_flights": 1425,
+    "grpo_from_base_40_steps_earlier_run": 15689
+  },
+  "source": "timings printed in the Kaggle job logs (rocketland-m3-grpo versions 4 and 5)"
+}

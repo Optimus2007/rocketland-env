@@ -66,7 +66,13 @@ OUTCOME_WORDS = {
 
 def _rows(results: list[dict], tier: str) -> list[dict]:
     rows = [d for d in results if tier in d["tiers"]]
-    rows.sort(key=lambda d: (ORDER.get(d.get("policy", ""), 3), _label(d)))
+    # local models sort by run name, which puts base, warm start and GRPO in training order
+    rows.sort(
+        key=lambda d: (
+            ORDER.get(d.get("policy", ""), 3),
+            d["run_name"] if d.get("policy") == "local" else _label(d),
+        )
+    )
     return rows
 
 

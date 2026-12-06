@@ -1,0 +1,22 @@
+{
+  "model": "Qwen/Qwen3-1.7B",
+  "tier": "short",
+  "steps": 40,
+  "seeds_per_step": 4,
+  "group_size": 8,
+  "turns_per_episode": 4,
+  "lr": 5e-06,
+  "lora_rank": 32,
+  "lora_alpha": 64,
+  "max_new_tokens": 200,
+  "temperature": 1.0,
+  "eval_every": 20,
+  "eval_episodes": 50,
+  "save_every": 10,
+  "grad_clip": 1.0,
+  "seed": 0,
+  "vllm_memory": 0.0,
+  "dtype": "float16",
+  "max_model_len": 4096,
+  "init_adapter": "/kaggle/working/out/sft/adapter"
+}

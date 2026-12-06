@@ -22,7 +22,7 @@ EPISODES = [
     ("m1_pd_eval", "easy_100003", "scripted controller (nozzle)", ""),
     ("m2_gemini_flash_lite_latest_easy_t0.7", "easy_100003", "gemini-flash-lite", "hovers"),
     ("m2_gpt_oss_120b_easy_first15", "easy_100003", "gpt-oss-120b (nozzle)", "tips over"),
-    ("m2_openai_gpt_oss_20b_easy_t0.7", "easy_100003", "gpt-oss-20b", "flies away"),
+    ("m2_openai_gpt_oss_20b_first3", "easy_100003", "gpt-oss-20b", "flies away"),
     ("m1_random_eval", "easy_100003", "random actions", ""),
     ("m1_pd_tilt_eval", "short_100013", "scripted controller (tilt)", ""),
     (
@@ -31,6 +31,16 @@ EPISODES = [
         "Qwen3-1.7B, no training",
         "copies the example",
     ),
+    ("m3_qwen3_1.7b_base", "short_100032", "Qwen3-1.7B, no training", "climbs"),
+    ("m1_pd_tilt_eval", "short_100032", "scripted controller (tilt)", ""),
+    (
+        "m3_qwen3_1.7b_sft_grpo",
+        "short_100032",
+        "Qwen3-1.7B, trained",
+        "one of 2 landings in 100",
+    ),
+    ("m3_qwen3_1.7b_sft_grpo", "short_100013", "Qwen3-1.7B, trained", "typical crash"),
+    ("m3_qwen3_1.7b_sft", "short_100049", "Qwen3-1.7B, copied the script", "lands"),
     ("m1_pd_tilt_eval", "hard_100002", "scripted controller (tilt)", "gusty wind"),
     ("m1_pd_tilt_eval", "hard_100005", "scripted controller (tilt)", "wind wins"),
 ]
@@ -48,13 +58,23 @@ PAIRS = [
     ),
     (
         "m1_pd_tilt_eval/easy_100003",
-        "m2_openai_gpt_oss_20b_easy_t0.7/easy_100003",
+        "m2_openai_gpt_oss_20b_first3/easy_100003",
         "landing vs flying away (gpt-oss-20b)",
     ),
     (
         "m1_pd_tilt_eval/short_100013",
         "m3_base_qwen3_1.7b_short_diag/short_100013",
         "small model before RL (Qwen3-1.7B)",
+    ),
+    (
+        "m3_qwen3_1.7b_base/short_100032",
+        "m3_qwen3_1.7b_sft_grpo/short_100032",
+        "small model before vs after training (a rare landing)",
+    ),
+    (
+        "m1_pd_tilt_eval/short_100013",
+        "m3_qwen3_1.7b_sft_grpo/short_100013",
+        "small model after training, a typical flight",
     ),
     (
         "m1_pd_tilt_eval/hard_100002",
@@ -83,7 +103,7 @@ def out_name(run: str, episode: str) -> str:
 def export() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     for old in OUT.glob("*.jsonl"):
-        old.unlink()
+        old.unlink(missing_ok=True)  # macOS ._ twins vanish with their file on exFAT
     index = {"episodes": [], "pairs": []}
     for run, episode, pilot, note in EPISODES:
         src = ROOT / "runs" / run / "episodes" / f"{episode}.jsonl"

@@ -648,3 +648,9 @@ main.split {
 .status {
   color: var(--text);
 }
+
+/* in split view the tile takes the top right, so the end card sits low instead */
+.overlay.compact .endcard {
+  top: auto;
+  bottom: 96px;
+}
