@@ -14,6 +14,8 @@ Then the simulator moves the rocket forward one second and tells the model how i
 
 **Watch the flights in 3D** in the [replay viewer](https://optimus2007.github.io/rocketland-env/). Each second the model hangs a ring where it says the rocket will be one second later. The ring flashes green if it was right and red if it wasn't, and the model's own words run underneath as captions.
 
+**Get it:** [trained model on Hugging Face](https://huggingface.co/kungfupanda12/rocketland-qwen3-1.7b) · [viewer on Hugging Face Spaces](https://huggingface.co/spaces/kungfupanda12/rocketland-viewer) · [Verifiers environment](environments/rocketland_env) · [OpenEnv wrapper](openenv_wrapper)
+
 Asking for a prediction every turn is the point. Most benchmarks only check whether the model reached its goal. Here we can also see whether it understood what was happening on the way down, which turns out to be a different skill.
 
 ## What I've found so far
@@ -87,6 +89,20 @@ It also ships as a [Verifiers](https://github.com/PrimeIntellect-ai/verifiers) e
 ```bash
 uv pip install -e environments/rocketland_env
 vf-eval rocketland-env -m <model> -b <base_url> -k <API_KEY_ENV> -n 20 -a '{"tier": "easy"}'
+```
+
+And as an [OpenEnv](https://github.com/meta-pytorch/OpenEnv) environment: a small server where `reset` starts a seeded flight and `step` takes the model's reply as text. Same simulator, parser and reward, and a test checks a flight through it matches the core one exactly. Details in [`openenv_wrapper/`](openenv_wrapper):
+
+```bash
+uv sync --extra openenv
+cd openenv_wrapper && uv run uvicorn server.app:app --port 8000
+```
+
+The trained adapters are on [Hugging Face](https://huggingface.co/kungfupanda12/rocketland-qwen3-1.7b) (the final one at the root, the copy only one in `sft/`). To fly them on the 100 held out flights, or to train your own on a free Colab T4 with [`colab/train_grpo.ipynb`](colab/train_grpo.ipynb):
+
+```bash
+hf download kungfupanda12/rocketland-qwen3-1.7b --local-dir rocketland-lora
+uv run python -m train.eval_local --model Qwen/Qwen3-1.7B --adapter rocketland-lora --tiers short --n 100
 ```
 
 ## How it works
@@ -231,7 +247,18 @@ Hard tops out around half for any controller. To touch down you need less than 5
 
 * **Longer and gentler training.** 40 GRPO steps is very little. Next: more steps, more flights per step, and a curriculum that starts closer to the ground so landings are less rare and GRPO has something to reinforce.
 * **Teach confidence properly.** Copy the scripted pilot with confidences that match how often a model of this size is actually right, instead of a fixed 0.8.
-* **Release.** Publish the environment on the Environments Hub and Hugging Face, with the trained adapter.
+* **More models.** Bigger open models through the same free APIs, and a full 20 flights for every model in the table.
+
+## Citation
+
+```bibtex
+@software{raj2026rocketland,
+  author = {Raj, Aditya},
+  title = {RocketLand: an LLM as the flight computer of a landing rocket},
+  year = {2026},
+  url = {https://github.com/Optimus2007/rocketland-env}
+}
+```
 
 ## License
 

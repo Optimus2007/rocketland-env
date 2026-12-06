@@ -17,13 +17,13 @@ vf-eval rocketland-env -m <model> -b <base_url> -k <API_KEY_ENV> -n 20 -a '{"tie
 
 | arg | default | meaning |
 |---|---|---|
-| `tier` | `"easy"` | `easy`, `medium` or `hard` |
+| `tier` | `"easy"` | `easy`, `medium`, `hard`, or `short` (a quick low start used for training small models) |
 | `num_train_episodes` | 1000 | training rows, from train seeds 0 to 9999 |
 | `num_eval_episodes` | 200 | eval rows, from the fixed eval seeds 100000 to 100199 |
 | `max_history_turns` | 6 | recent turns kept in full, older ones squashed to one line each |
 | `action_mode` | `"tilt"` | `tilt`: the model asks for a target tilt and an autopilot moves the gimbal 20 times a second. `gimbal`: the model sets the gimbal directly, much harder |
 
-Each row is one seeded episode. The episode ends on touchdown, out of bounds, or the tier's turn limit (30, 40 or 50).
+Each row is one seeded episode. The episode ends on touchdown, out of bounds, or the tier's turn limit (15 on short, then 30, 40 or 50).
 
 ## What the model sees
 

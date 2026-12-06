@@ -30,7 +30,7 @@ pip install "openenv-core[core]" "git+https://github.com/Optimus2007/rocketland-
 ```python
 from rocketland_openenv import RocketAction, RocketLandEnv
 
-env = RocketLandEnv(base_url="https://kungfupanda12-rocketland.hf.space").sync()
+env = RocketLandEnv(base_url="http://localhost:8000").sync()  # start the server first, see below
 with env:
     result = env.reset(seed=100003, tier="easy")
     while not result.done:
@@ -39,7 +39,7 @@ with env:
     print(result.observation.outcome, result.reward, result.observation.reward_breakdown)
 ```
 
-Or run the server yourself: `uvicorn server.app:app --port 8000` from this folder, or `docker build -t rocketland -f server/Dockerfile .`.
+Start the server with `uvicorn server.app:app --port 8000` from this folder, or in Docker with `docker build -t rocketland -f server/Dockerfile . && docker run -p 8000:8000 rocketland`. `openenv push` will put it on a Hugging Face Space if your account can host Docker Spaces.
 
 ## reset
 
