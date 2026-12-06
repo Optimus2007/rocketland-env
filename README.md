@@ -260,6 +260,10 @@ Hard tops out around half for any controller. To touch down you need less than 5
 }
 ```
 
+## Credits
+
+The launch video's voiceover was made with [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) (Apache 2.0), an open text to speech model, using the `af_heart` voice and running locally. The music and sound effects were synthesized for the video, and the effects follow each flight's throttle, crashes and landings.
+
 ## License
 
 MIT, see [LICENSE](LICENSE).
