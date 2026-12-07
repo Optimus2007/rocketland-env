@@ -45,4 +45,4 @@ or image files.
 FFMPEG=$(which ffmpeg) node scripts/render_film.mjs rocketland_launch.mp4   # needs playwright and Chrome
 ```
 
-Open `film.html?t=12.5` in a browser to look at a single moment. `window.film.cues()` gives the per frame throttle, crashes, touchdowns, prediction grades and cuts, which the soundtrack is built from. The voiceover is [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) text to speech (`af_heart` voice); the music and effects are synthesized.
+Open `film.html?t=12.5` in a browser to look at a single moment. `window.film.cues()` gives the per frame throttle, crashes, touchdowns, prediction grades and cuts, which the soundtrack is built from. The music and effects are synthesized.
