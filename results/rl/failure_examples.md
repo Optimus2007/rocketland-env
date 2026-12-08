@@ -216,6 +216,91 @@
 | 10 | 53.6 | -30.0 | 0.35 | 0.0 | 23.8 | -30.3 | 1.00 | yes |
 | 11 | 23.5 | -30.2 | 0.35 | 0.0 | 4.5 | -30.4 | 1.00 | yes |
 
+## D: skill reward
+
+```
+{
+  "episodes": 100,
+  "outcomes": {
+    "flew_away": 99,
+    "crashed": 1
+  },
+  "turns_with_prediction": 1991,
+  "prediction_is_constant_speed_share_tol_0.15": 0.0,
+  "prediction_is_constant_speed_share_tol_0.5": 0.0,
+  "median_abs_vz_change_per_turn": 12.942499999999999,
+  "most_common_throttle": 0.9,
+  "most_common_throttle_share": 0.8764439979909593,
+  "distinct_throttles": 9
+}
+```
+
+### crashed
+
+`results/rl/example_flights/d__skill_reward__crashed__easy_100033.jsonl` (easy seed 100033), 9 turns, ended: crashed, impact 77.5 m/s
+
+| t (s) | alt (m) | vz (m/s) | throttle | tilt (deg) | predicted alt | predicted vz | conf | hit |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 353.6 | -22.1 | 0.80 | -1.0 | 340.0 | -11.0 | 0.50 | yes |
+| 1 | 337.0 | -11.7 | 0.00 | 0.0 |  |  |  | no |
+| 2 | 320.3 | -21.2 | 0.00 | 0.0 |  |  |  | no |
+| 3 | 294.2 | -30.5 | 0.00 | 0.0 |  |  |  | no |
+| 4 | 258.8 | -39.6 | 0.00 | 0.0 |  |  |  | no |
+| 5 | 214.5 | -48.6 | 0.00 | 0.0 |  |  |  | no |
+| ... | | | | | | | | |
+| 7 | 99.5 | -65.9 | 0.00 | 0.0 |  |  |  | no |
+| 8 | 29.2 | -74.3 | 0.00 | 0.0 |  |  |  | no |
+
+### flew_away
+
+`results/rl/example_flights/d__skill_reward__flew_away__easy_100000.jsonl` (easy seed 100000), 22 turns, ended: flew_away
+
+| t (s) | alt (m) | vz (m/s) | throttle | tilt (deg) | predicted alt | predicted vz | conf | hit |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 333.9 | -25.4 | 0.80 | -1.0 | 320.0 | -12.0 | 0.50 | no |
+| 1 | 314.0 | -15.0 | 0.90 | 0.5 | 298.0 | -5.0 | 0.10 | no |
+| 2 | 305.8 | -2.1 | 0.00 | 0.0 |  |  |  | no |
+| 3 | 298.6 | -11.8 | 0.90 | 0.5 | 293.0 | -5.0 | 0.30 | no |
+| 4 | 293.6 | 1.2 | 0.00 | 0.0 |  |  |  | no |
+| 5 | 289.6 | -8.5 | 0.90 | 0.5 | 288.0 | -2.0 | 0.40 | no |
+| ... | | | | | | | | |
+| 20 | 1628.3 | 185.9 | 0.90 | 0.5 | 1259.0 | 433.0 | 0.10 | no |
+| 21 | 1821.0 | 198.9 | 0.90 | 0.5 | 1384.0 | 448.0 | 0.10 | no |
+
+## E: all rewards, batch scaling
+
+```
+{
+  "episodes": 100,
+  "outcomes": {
+    "crashed": 100
+  },
+  "turns_with_prediction": 1023,
+  "prediction_is_constant_speed_share_tol_0.15": 0.0,
+  "prediction_is_constant_speed_share_tol_0.5": 0.0,
+  "median_abs_vz_change_per_turn": 2.3840000000000003,
+  "most_common_throttle": 0.25,
+  "most_common_throttle_share": 0.8465298142717498,
+  "distinct_throttles": 15
+}
+```
+
+### crashed
+
+`results/rl/example_flights/e__all_rewards__batch_scaling__crashed__easy_100000.jsonl` (easy seed 100000), 9 turns, ended: crashed, impact 50.0 m/s
+
+| t (s) | alt (m) | vz (m/s) | throttle | tilt (deg) | predicted alt | predicted vz | conf | hit |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 333.9 | -25.4 | 0.25 | -0.0 | 310.0 | -28.0 | 0.60 | yes |
+| 1 | 306.9 | -28.5 | 0.25 | -0.0 | 283.0 | -25.5 | 0.80 | no |
+| 2 | 276.8 | -31.5 | 0.25 | -0.0 | 246.0 | -27.0 | 0.40 | no |
+| 3 | 243.8 | -34.4 | 0.25 | -0.0 | 211.0 | -29.5 | 0.30 | no |
+| 4 | 207.8 | -37.3 | 0.25 | -0.0 | 175.0 | -32.5 | 0.30 | no |
+| 5 | 169.0 | -40.1 | 0.25 | -0.0 | 139.0 | -35.5 | 0.30 | no |
+| ... | | | | | | | | |
+| 7 | 83.2 | -45.5 | 0.25 | 0.0 | 58.0 | -39.5 | 0.30 | no |
+| 8 | 36.4 | -48.1 | 0.25 | 0.0 | 12.0 | -49.5 | 0.30 | no |
+
 ## Single step action reward on the held out states, by throttle
 
 **step 0 (both runs)** (`runs/rl_modal/A/eval_replies/step_0000.jsonl`)
@@ -267,6 +352,36 @@
   "throttle 0.8": {
     "states": 8,
     "mean_action_reward": 1.0708773055020786
+  }
+}
+```
+
+**D at step 167** (`runs/rl_modal/D/train/eval_replies/step_0167.jsonl`)
+
+```
+{
+  "anything else": {
+    "states": 126,
+    "mean_action_reward": 0.9738063928712922
+  },
+  "throttle 0.8": {
+    "states": 2,
+    "mean_action_reward": 1.0639341637125272
+  }
+}
+```
+
+**E at step 173** (`runs/rl_modal/E/train/eval_replies/step_0173.jsonl`)
+
+```
+{
+  "throttle 0.33 to 0.38": {
+    "states": 77,
+    "mean_action_reward": 0.9548383610501427
+  },
+  "anything else": {
+    "states": 51,
+    "mean_action_reward": 1.038335810088214
   }
 }
 ```

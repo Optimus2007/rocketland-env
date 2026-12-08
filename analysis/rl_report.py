@@ -215,7 +215,8 @@ def main() -> None:
             hr = s["hit_rate"]["rate"]
             nh = s["naive_hit_rate"]["rate"]
             print(
-                f"  {label:55s} n={s['n_episodes']} {oc} | hit {hr if hr is None else round(hr, 3)} "
+                f"  {label:55s} n={s['n_episodes']} {oc} "
+                f"| hit {hr if hr is None else round(hr, 3)} "
                 f"naive {nh if nh is None else round(nh, 3)} fmt {s['format_ok_rate']:.3f}"
             )
 

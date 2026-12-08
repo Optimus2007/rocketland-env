@@ -236,9 +236,63 @@ def multiturn(init_run: str, steps: int = 30) -> None:
     print("all done", (time.time() - t_start) / 3600, "h", flush=True)
 
 
+@app.function(
+    image=image,
+    gpu="H100",
+    timeout=4 * 3600,  # hard stop, about $16 at most, so a hang can't eat the budget
+    volumes={"/out": vol, "/hf": hf_cache},
+)
+def curriculum(name: str = "R", train_args: str = "--time-budget-s 9000") -> None:
+    """Reverse curriculum multi turn GRPO (train/grpo_curriculum.py), starting from the
+    SFT adapter on Hugging Face (Qwen3-1.7B that copied the scripted pilot), then 50 easy
+    and 50 medium full flights."""
+    from huggingface_hub import snapshot_download
+
+    t_start = time.time()
+    out = f"/out/{name}"
+    os.makedirs(out, exist_ok=True)
+    sh("nvidia-smi --query-gpu=name,memory.total --format=csv", t_start)
+    sft = snapshot_download(
+        "kungfupanda12/rocketland-qwen3-1.7b", allow_patterns=["sft/*"], cache_dir="/hf/hub"
+    )
+    init = f"{sft}/sft"
+    if not os.path.exists(f"{out}/train/adapter_final"):
+        shutil.rmtree(f"{out}/train", ignore_errors=True)
+        sh(
+            f"python -m train.grpo_curriculum --model {MODEL} --tier easy --init-adapter {init} "
+            f"--max-new-tokens 256 --eval-every 25 --eval-episodes 20 --dtype bfloat16 "
+            f"{train_args} --out {out}/train",
+            t_start,
+            check=False,
+        )
+        vol.commit()
+    run = f"rl_curriculum_{name}"
+    if os.path.isdir(f"{out}/train/adapter_final") and not os.path.exists(
+        f"{out}/results/{run}.json"
+    ):
+        sh(
+            f"python -m train.eval_local --model {MODEL} --adapter {out}/train/adapter_final "
+            f"--label 'Qwen3-1.7B SFT + reverse curriculum GRPO' --run-name {run} "
+            f"--tiers easy medium --n 50 --max-tokens 256 --out-root {out} --dtype bfloat16",
+            t_start,
+            check=False,
+        )
+    shutil.rmtree(f"{out}/train/adapters", ignore_errors=True)
+    vol.commit()
+    print("all done", (time.time() - t_start) / 3600, "h", flush=True)
+
+
 @app.local_entrypoint()
-def main(run: str = "smoke", plan_override: str = "", stage3_from: str = "") -> None:
-    if stage3_from:
+def main(
+    run: str = "smoke",
+    plan_override: str = "",
+    stage3_from: str = "",
+    curriculum_name: str = "",
+    curriculum_args: str = "--time-budget-s 9000",
+) -> None:
+    if curriculum_name:
+        curriculum.remote(curriculum_name, curriculum_args)
+    elif stage3_from:
         multiturn.remote(stage3_from)
     else:
         job.remote(run, plan_override)

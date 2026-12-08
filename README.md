@@ -73,6 +73,8 @@ In December I tried a second way of training Qwen3 1.7B, this time one decision 
 | A: GRPO, all rewards | 0 | 100 | 0 | 0 | 92.2% easy, 98.4% medium | 100.0% on both |
 | B: GRPO, no prediction reward | 0 | 1 | 99 | 0 | 0.3% easy, 0.2% medium | 0.9% easy, 1.0% medium |
 | C: A, then 30 steps of multi turn GRPO | 0 | 100 | 0 | 0 | 97.8% easy, 95.2% medium | 100.0% on both |
+| D: paid only for beating the constant speed guess | 0 | 1 | 99 | 0 | 4.4% easy, 3.9% medium | 1.6% easy, 7.7% medium |
+| E: A's rewards, advantages scaled per step | 0 | 100 | 0 | 0 | 44.1% easy, 42.1% medium | 14.7% easy, 39.1% medium |
 
 ![untrained vs trained on the same start](results/rl/untrained_vs_trained.gif)
 
@@ -83,15 +85,20 @@ In December I tried a second way of training Qwen3 1.7B, this time one decision 
 
 **What I take from it:** a prediction reward is only safe if the agent can't make the world easier to predict. Here it could, and it did. This "dark room" effect has been seen before in text tasks ([Wang 2026](https://arxiv.org/abs/2607.21273)), and a related collapse to doing nothing was reported for small models flying a quadrotor ([Filatov et al. 2026](https://arxiv.org/abs/2607.21626)). As far as I can tell this is the first time it shows up in a physics control task with a direct measure of the agent steering its own state.
 
-### What I'm trying next
+### What I tried next, and what happened
 
-Three follow up runs, same setup as A, 3 hours each:
+Four follow up runs the same night, on a $40 Modal budget:
 
-* **D:** prediction and confidence are paid only for beating the constant speed guess, so predicting "nothing changes" earns zero. On 200 test moments this widens the gap between the shortcut and the scripted controller's replies from 0.069 to 0.262.
-* **E:** A's rewards, but advantages scaled once per training step instead of once per group, to test whether the hack comes from how GRPO scales small differences.
-* **F:** D's reward, plus the action held for 3 seconds before the scripted controller takes over, plus E's scaling.
+* **D: pay prediction and confidence only for beating the constant speed guess**, so "nothing changes" earns zero. It worked against A's shortcut (none of D's predictions is that guess) and then found the mirror image. Because the score is relative to the guess, D made the guess bad instead of predicting well: it went to throttle 0.9 so its speed changes by about 13 m/s every second, and the guess's error on held out moments tripled (4.76 to 14.18 m/s). Its own hits fell to about 4% on real flights and it flew away in 99 of 100.
+* **E: A's rewards, but advantages scaled once per training step instead of once per group.** It slowed the hack down and didn't stop it. On held out moments it slid toward the same constant speed trick as A, and on real flights it crashed all 100, harder than A (about 50 m/s).
+* **F: D's reward plus a 3 second action hold plus E's scaling.** It was heading the same way as D (throttle and the guess's error both going up) when the budget ran out at step 97, before any full flights.
+* **R: reverse curriculum.** This time I started from the SFT model, not from A. The scripted controller flies most of the way down and hands over to the model a few seconds before touchdown, starting at 3 s and moving earlier once the model lands half its training flights. The reward is landing and fuel only. It's the first run where training flights actually land: 88% at 3 s, and at 5 s GRPO took it from 8% to 54%. At 8 s it stalled at 0 to 15% until the budget ran out after 54 steps, and it didn't land any full flights on its own (1 of 20 at its best check).
 
-Charts: [reward curves](results/rl/reward_curves.png), [how each flight ended](results/rl/landing_rates.png), [calibration](results/rl/calibration.png). Every failure mode with an example flight: [results/rl/failure_examples.md](results/rl/failure_examples.md). Compute and cost: [docs/rl/compute.md](docs/rl/compute.md).
+![curriculum](results/rl/curriculum.png)
+
+**So far:** with these rewards no trained model has landed a full flight yet. The prediction reward gets gamed either way: if you pay for accuracy the model makes the world easy to predict, and if you pay for beating a simple guess it makes the guess fail. The fix I'd try next is scoring predictions on states the model didn't choose, so it can't steer them. The curriculum is the only thing that gave GRPO real landings to learn from, so smaller handover steps (5, 6, 7, 8 s) are the other next step.
+
+Charts: [reward curves](results/rl/reward_curves.png), [how each flight ended](results/rl/landing_rates.png), [calibration](results/rl/calibration.png), [curriculum](results/rl/curriculum.png). Every failure mode with an example flight: [results/rl/failure_examples.md](results/rl/failure_examples.md). Compute and cost: [docs/rl/compute.md](docs/rl/compute.md).
 
 ## Try it
 
@@ -290,9 +297,9 @@ Hard tops out around half for any controller. To touch down you need less than 5
 
 ## What's next
 
-* **Fix the reward, then fly.** The runs D, E and F above. If the shortcut goes away, the next step is a reverse curriculum: let the scripted controller fly most of the way down and hand the model only the last few seconds, then hand over earlier as it gets better, so GRPO sees landings to learn from.
+* **Score predictions on states the model didn't pick.** Both reward fixes above got gamed because the model controls the state it's predicting. Replaying someone else's flight for the prediction part should take that lever away.
+* **Finish the curriculum.** R learned the 5 s handover and stalled at 8 s. Smaller steps (5, 6, 7, 8 s) and a longer run, probably on free Kaggle GPUs.
 * **Check the big models for the same habit.** Tell frontier models they are scored on prediction, on landing, or both, and measure how often they freeze the rocket to make it predictable. No training needed.
-* **Teach confidence properly.** Score confidence on whether a prediction beats the constant speed guess, not just on whether it lands inside the tolerance.
 * **More models.** Bigger open models through the same free APIs, and a full 20 flights for every model in the table.
 
 ## Citation

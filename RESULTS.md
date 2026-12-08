@@ -1,6 +1,6 @@
 # Results after RL (8 Dec 2026)
 
-Short version: single step GRPO made Qwen3-1.7B a near perfect one second forecaster and a worse pilot. None of the three trained models (A, B, and A plus multi turn GRPO) landed a single flight out of 100 each. The run that was paid for predictions found a shortcut: it stopped steering and held a throttle that keeps its speed almost constant, so the "nothing changes" guess comes true. It then flies straight into the ground at about 35 m/s. The run without the prediction reward kept copying the example reply from the prompt and flew away like the untrained model.
+Short version: single step GRPO made Qwen3-1.7B a near perfect one second forecaster and a worse pilot. None of the three trained models (A, B, and A plus multi turn GRPO) landed a single flight out of 100 each, and neither did the two follow up runs that got to full flights (D and E). The run that was paid for predictions found a shortcut: it stopped steering and held a throttle that keeps its speed almost constant, so the "nothing changes" guess comes true. It then flies straight into the ground at about 35 m/s. The run without the prediction reward kept copying the example reply from the prompt and flew away like the untrained model. A follow up that paid only for beating the constant speed guess found the mirror image shortcut: it made its speed change so fast that the guess fails, and flew away. A reverse curriculum run (R) was the first to land training flights, but it stalled when the handover moved from 5 s to 8 s before touchdown. See [Follow up runs](#follow-up-runs-night-of-8-to-9-dec).
 
 Every number below comes from code that was run. The commands are at the bottom. Rates are cut, not rounded, to the digits shown, so nothing is rounded up.
 
@@ -129,6 +129,47 @@ A was the only Stage 1 model that came down instead of flying away, so I picked 
 
 No version landed, so there is no scripted vs trained landing GIF.
 
+## Follow up runs (night of 8 to 9 Dec)
+
+Four more runs to test fixes for the shortcut. D, E and F use the same Stage 1 setup as A (one L4, same states, same held out 128). R is a different idea on an H100. The budget for the night was $40 of Modal credit; a watcher stopped the jobs at the cap, which cut F and R short before their full flight evals.
+
+* **D: skill reward.** Prediction and confidence are paid only for beating the constant speed guess: `clip((|naive err| - |model err|) / (|naive err| + eps), -1, 1)`, averaged over altitude and vertical speed, and confidence is scored against "hit and beat the guess". Weights format 0.1, prediction 0.2, calibration 0.1, action 0.6. 3 hours, 167 steps.
+* **E: A's rewards, advantages scaled once per step** (center within each group of 8 replies, divide by the spread of the whole step) instead of once per group. This tests whether GRPO blowing up tiny differences inside a group is what drives the hack. 3 hours, 173 steps.
+* **F: D's reward, the action held 3 s** before the scripted controller takes over, and E's scaling. Stopped by the budget at step 97, no full flights.
+* **R: reverse curriculum multi turn GRPO** (`train/grpo_curriculum.py`) from the SFT adapter on Hugging Face, not from A. The scripted controller flies most of the way and hands over k seconds before its own touchdown. k starts at 3 s and moves to 5, 8, 12, 16, 20 s and then the whole flight once the model lands at least half its training flights at the current level two steps in a row. A quarter of each batch replays earlier levels. Reward is landing and fuel only. Stopped by the budget at step 54.
+
+### Full flights, 50 easy and 50 medium each
+
+| pilot | landed | crashed | flew away | hits, easy | constant speed guess, easy | hits, medium | constant speed guess, medium |
+|---|---|---|---|---|---|---|---|
+| A: GRPO all rewards | 0 | 100 | 0 | 92.2% | 100.0% | 98.4% | 100.0% |
+| D: skill reward | 0 | 1 | 99 | 4.4% | 1.6% | 3.9% | 7.7% |
+| E: all rewards, step scaling | 0 | 100 | 0 | 44.1% | 14.7% | 42.1% | 39.1% |
+
+95% CIs for every cell are in `results/rl/episode_metrics.json` and come out of `analysis/rl_tables.py`.
+
+### Held out single step checks, step 0 and the last step
+
+| run | steps | hit rate | constant speed guess hits | prediction skill | median error of the guess (vz, m/s) | mean throttle |
+|---|---|---|---|---|---|---|
+| D | 0 to 167 | 29.4% to 14.2% | 30.2% to 0.0% | -0.336 to 0.377 | 4.76 to 14.18 | 0.417 to 0.89 |
+| E | 0 to 173 | 29.4% to 79.5% | 30.2% to 84.3% | -0.336 to -0.304 | 4.76 to 0.59 | 0.417 to 0.333 |
+| F | 0 to 75 | 29.4% to 20.2% | 30.2% to 18.5% | -0.336 to -0.080 | 4.76 to 9.02 | 0.417 to 0.585 |
+
+### What each one did
+
+* **D killed the shortcut and found the opposite one.** None of D's 1,991 full flight predictions is the constant speed guess (A: 74.8%). But the skill reward is measured against the guess, so the cheap way to score is to make the guess bad, not to predict well. D moved to throttle 0.9 (87.6% of its full flight turns), its speed now changes by a median of 12.94 m/s every second, and the guess's error on held out states went from 4.76 to 14.18 m/s. Its own hit rate fell to 14.2% on held out states and 4.4% / 3.9% on full flights, about the same as the guess. Then it flew away in 99 of 100 flights, like B. So A made the world easy to predict and D made the baseline's world hard to predict. Both moved the state instead of the forecast.
+* **E's step scaling did not stop the hack, it slowed it.** On held out states E walked the same road as A: throttle down to 0.333, the guess's hit rate up from 30.2% to 84.3%, its own hits up to 79.5% while its skill over the guess stayed negative (-0.304). On full flights it settled on throttle 0.25 (84.6% of turns), just under what holds speed, so it sinks faster each second and the guess stops working. It crashed all 100 flights, harder than A (mean impact 49.69 m/s easy, 56.57 m/s medium). Wang 2026 reports that dropping the per group spread restores parity on text tasks; scaling by the step's spread instead was not enough here.
+* **F was heading the same way as D** at step 75: throttle 0.417 to 0.585 and the guess's error up from 4.76 to 9.02 m/s. The longer hold did lift the action reward on held out states a little (landed after takeover 71.9% to 77.3%). It ran out of budget before any full flights.
+* **R is the first run where training flights land.** At a 3 s handover the SFT model landed 79.6% and then 87.5% of its training flights and moved on after two steps. At 5 s it started at 8.3% and climbed to 54.1% and 52.0% by steps 24 and 25, so GRPO did improve it there. At 8 s it fell to between 0% and 14.5% and stayed there for 29 steps until the budget ran out. On 20 full held out easy flights it landed 0 at step 0, 1 at step 25 and 0 at step 50. Each step took about 2 to 3 minutes on the H100.
+
+![curriculum](results/rl/curriculum.png)
+
+### What this adds
+
+* Paying for skill over a trivial guess doesn't close the loophole when the agent also controls the state. It just turns "make the world predictable" into "make the guess wrong". A fix needs a baseline the agent can't push around, for example scoring predictions on states it didn't choose (replayed from someone else's flight), or holding the action fixed when scoring the prediction.
+* The reverse curriculum gave GRPO landings to compare for the first time, and it learned the 5 s level from 8% to over 50%. The jump from 5 s to 8 s is where it got stuck, so smaller steps (5, 6, 7, 8 s) are the obvious next thing to try.
+
 ## What I take from this
 
 * A one second action reward with a scripted takeover can't tell a good policy from a good opening move. The scripted controller covers for almost anything, so the action signal stayed flat in both runs.
@@ -162,6 +203,20 @@ PYTHONPATH=. python -m analysis.rl_plots --report results/rl/episode_metrics.jso
 PYTHONPATH=. python -m analysis.rl_failures --out results/rl/failure_examples.md "scripted controller=runs/rl_baseline_pd_tilt_50" "random actions=runs/rl_baseline_random_50" "Qwen3-1.7B untrained=runs/rl_modal/B/runs/rl_base_qwen3_1.7b" "A: GRPO all rewards=runs/rl_modal/A/runs/rl_single_A_all_rewards" "B: GRPO no prediction reward=runs/rl_modal/B/runs/rl_single_B_no_prediction" "C: A + multi turn GRPO=runs/rl_modal/C/C_from_A/runs/rl_multiturn_from_A" --eval-replies "step 0 (both runs)=runs/rl_modal/A/eval_replies/step_0000.jsonl" "A at step 312=runs/rl_modal/A/eval_replies/step_0312.jsonl" "B at step 304=runs/rl_modal/B/eval_replies/step_0304.jsonl"
 PYTHONPATH=. python -m analysis.rl_tables --report results/rl/episode_metrics.json --metrics "A: all rewards=runs/rl_modal/A/metrics.jsonl" "B: no prediction reward=runs/rl_modal/B/metrics.jsonl"
 PYTHONPATH=. python -m analysis.make_media duel runs/rl_modal/B/runs/rl_base_qwen3_1.7b/episodes/easy_100000.jsonl runs/rl_modal/A/runs/rl_single_A_all_rewards/episodes/easy_100000.jsonl --out results/rl/untrained_vs_trained.gif --left-label "Qwen3-1.7B untrained" --right-label "after single step GRPO (A)" --left-sub "throttle 0.8 every turn" --right-sub "holds speed so its guesses come true" --title "same start, easy seed 100000"
+
+# follow up runs (night of 8 to 9 Dec): D, E, F on one L4 each, R on one H100
+PYTHONPATH=. modal run --detach cloud/modal_rl.py --run D   # likewise E and F
+#   inside the job: python -m train.grpo_single ... --rewards skill --time-budget-s 10800            (D)
+#                   python -m train.grpo_single ... --rewards all --adv-norm batch                    (E)
+#                   python -m train.grpo_single ... --rewards skill --adv-norm batch --hold-s 3       (F)
+PYTHONPATH=. modal run --detach cloud/modal_rl.py --curriculum-name R --curriculum-args "--steps 400 --time-budget-s 9000"
+#   inside the job: python -m train.grpo_curriculum --init-adapter sft/ --eval-every 25 --eval-episodes 20 --steps 400 --time-budget-s 9000 --out /out/R/train
+for r in D E F; do modal volume get rocketland-rl $r runs/rl_modal/; done
+modal volume get rocketland-rl R runs/rl_modal/
+PYTHONPATH=. python -m analysis.rl_report --out results/rl/episode_metrics.json "scripted controller=runs/rl_baseline_pd_tilt_50" "random actions=runs/rl_baseline_random_50" "Qwen3-1.7B untrained=runs/rl_modal/B/runs/rl_base_qwen3_1.7b" "A: GRPO all rewards=runs/rl_modal/A/runs/rl_single_A_all_rewards" "B: GRPO no prediction reward=runs/rl_modal/B/runs/rl_single_B_no_prediction" "C: A + multi turn GRPO=runs/rl_modal/C/C_from_A/runs/rl_multiturn_from_A" "D: skill reward=runs/rl_modal/D/runs/rl_single_D_skill" "E: all rewards, batch scaling=runs/rl_modal/E/runs/rl_single_E_batchnorm"
+PYTHONPATH=. python -m analysis.rl_plots --report results/rl/episode_metrics.json --metrics "A: all rewards=runs/rl_modal/A/metrics.jsonl" "B: no prediction reward=runs/rl_modal/B/metrics.jsonl" "D: skill reward=runs/rl_modal/D/train/metrics.jsonl" "E: batch scaling=runs/rl_modal/E/train/metrics.jsonl" --out results/rl
+PYTHONPATH=. python -m analysis.rl_failures --out results/rl/failure_examples.md (the six pilots above) "D: skill reward=runs/rl_modal/D/runs/rl_single_D_skill" "E: all rewards, batch scaling=runs/rl_modal/E/runs/rl_single_E_batchnorm" --eval-replies (the three above) "D at step 167=runs/rl_modal/D/train/eval_replies/step_0167.jsonl" "E at step 173=runs/rl_modal/E/train/eval_replies/step_0173.jsonl"
+PYTHONPATH=. python -m analysis.rl_curriculum_plot --metrics runs/rl_modal/R/train/metrics.jsonl --out results/rl/curriculum.png
 ```
 
 The training logs (`metrics.jsonl`, held out replies every 25 steps, every 50th adapter) are on the Modal volume `rocketland-rl` and in `runs/rl_modal/` locally (not committed, `runs/` is ignored).

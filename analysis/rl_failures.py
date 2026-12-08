@@ -101,7 +101,7 @@ def pilot_stats(run_dir: Path) -> tuple[dict, dict[str, Path]]:
 
 
 def fmt(v, nd: int = 1) -> str:
-    return f"{v:.{nd}f}" if isinstance(v, (int, float)) else ""
+    return f"{v:.{nd}f}" if isinstance(v, int | float) else ""
 
 
 def flight_table(path: Path, shown_as: str, max_rows: int = 8) -> str:
