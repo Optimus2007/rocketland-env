@@ -27,7 +27,13 @@ hf_cache = modal.Volume.from_name("rocketland-hf-cache", create_if_missing=True)
 image = (
     modal.Image.debian_slim(python_version="3.12")
     .pip_install("vllm==0.11.0", "transformers>=4.56,<5", "peft>=0.17,<0.18", "numpy")
-    .env({"HF_HOME": "/hf", "VLLM_LOGGING_LEVEL": "WARNING"})
+    .env(
+        {
+            "HF_HOME": "/hf",
+            "VLLM_LOGGING_LEVEL": "WARNING",
+            "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
+        }
+    )
     .add_local_python_source("rocketland", "baselines", "train")
 )
 

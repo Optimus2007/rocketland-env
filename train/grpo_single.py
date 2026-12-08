@@ -62,6 +62,7 @@ class Config:
     eval_every: int = 25
     eval_states: int = 128  # held out states for the single step eval
     time_budget_s: float = 0.0  # stop early (and save) after this many seconds, 0 = off
+    micro_batch: int = 2  # replies per forward/backward pass, the gradient is the same
 
 
 def group_advantages(rewards: list[float], std_floor: float) -> list[float] | None:
@@ -221,8 +222,14 @@ class Trainer:
         loss_sum = 0.0
         autocast = torch.autocast("cuda", dtype=getattr(torch, self.cfg.dtype))
         pad = self.tokenizer.pad_token_id or 0
-        for p_ids, comps, advs in batches:
-            # all completions share the prompt: right pad them, keep only reply logits
+        mb = max(1, self.cfg.micro_batch)
+        chunks = [
+            (p_ids, comps[i : i + mb], advs[i : i + mb])
+            for p_ids, comps, advs in batches
+            for i in range(0, len(comps), mb)
+        ]
+        for p_ids, comps, advs in chunks:
+            # completions share the prompt: right pad them, keep only reply logits
             kmax = max(len(c) for c in comps)
             rows, mask = [], []
             for c in comps:
@@ -236,14 +243,15 @@ class Trainer:
                 logits = self.model(
                     input_ids=ids, attention_mask=attn, logits_to_keep=kmax + 1
                 ).logits[:, :-1]
-            logp = torch.log_softmax(logits.float(), dim=-1)
             target = ids[:, -kmax:]
-            tok = logp.gather(-1, target[..., None]).squeeze(-1)
+            # log p(token) = logit - logsumexp, without a full float copy of log_softmax
+            lse = torch.logsumexp(logits.float(), dim=-1)
+            tok = logits.gather(-1, target[..., None]).squeeze(-1).float() - lse
             per_seq = (tok * m).sum(1) / m.sum(1).clamp(min=1.0)
             loss = -(adv * per_seq).sum() / n_total
             self.scaler.scale(loss).backward()
             loss_sum += float(loss)
-            del logits, logp, tok
+            del logits, lse, tok, loss
         self.scaler.unscale_(self.opt)
         params = [p for p in self.model.parameters() if p.requires_grad]
         gn = float(torch.nn.utils.clip_grad_norm_(params, self.cfg.grad_clip))
