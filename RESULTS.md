@@ -27,7 +27,7 @@ These are the 128 held out states, scored exactly like training.
 | B: no prediction reward | 175 | 0.974 | 89.8% | 27.3% | 12.12 | 0.697 | 0.439 |
 | B: no prediction reward | 304 | 0.968 | 89.0% | 29.6% | 12.46 | 0.711 | 0.419 |
 
-On this test A looks like a big success. Its prediction hit rate went from 29.3% to 98.4% and its altitude error from 11.66 m to 0.88 m. The action reward barely moved for either run (0.949 to 0.981 for A, to 0.968 for B), because with the scripted controller taking over after one second most actions end in a landing anyway. That was the main risk written down before training (see `STATE.md`), and it is what happened.
+On this test A looks like a big success. Its prediction hit rate went from 29.3% to 98.4% and its altitude error from 11.66 m to 0.88 m. The action reward barely moved for either run (0.949 to 0.981 for A, to 0.968 for B), because with the scripted controller taking over after one second most actions end in a landing anyway. That was the main risk written down before training (see `docs/rl/state_before_training.md`), and it is what happened.
 
 ## Stage 2: full flights
 
@@ -134,7 +134,7 @@ No version landed, so there is no scripted vs trained landing GIF.
 * A one second action reward with a scripted takeover can't tell a good policy from a good opening move. The scripted controller covers for almost anything, so the action signal stayed flat in both runs.
 * With the action signal flat, the prediction reward is what the model actually optimised, and the cheapest way to win it was to stop changing speed. That's the clearest case in this repo of an agent shaping its world to make its forecasts come true.
 * Without the prediction reward (B) there was nothing else to learn from, so B stayed close to the untrained model on full flights.
-* Next time: score the action over a longer hold (the pre training probe in `STATE.md` showed a 3 s hold separates actions much better, 0.683 for the example reply vs 0.785 for throttle 0.5), or let the model fly several turns before handing over, and only give prediction credit when the model beats the constant speed guess.
+* Next time: score the action over a longer hold (the pre training probe in `docs/rl/state_before_training.md` showed a 3 s hold separates actions much better, 0.683 for the example reply vs 0.785 for throttle 0.5), or let the model fly several turns before handing over, and only give prediction credit when the model beats the constant speed guess.
 
 ## Commands
 

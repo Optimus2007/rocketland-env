@@ -53,7 +53,17 @@ So with this budget (about 1.6 hours of fine tuning and 5.5 hours of GRPO on fre
 
 ## Results after RL
 
-A second attempt (8 Dec 2026), this time with single decisions instead of whole flights. The model gets one saved state, replies once, and is scored on its format, on how close its prediction is to where the sim really puts the rocket one second later, on its confidence, and on its action (fly it for one second, then the scripted controller finishes the flight). Two runs with the same budget, 4.5 hours each on one L4: **A** with all rewards and **B** without the prediction reward, plus a short multi turn GRPO run on top of A (**C**). Then each flew 50 easy and 50 medium flights on their own. Full numbers, CIs and commands are in [RESULTS.md](RESULTS.md).
+In December I tried a second way of training Qwen3 1.7B, this time one decision at a time instead of whole flights. Full numbers with 95% CIs and every command are in [RESULTS.md](RESULTS.md).
+
+### What I tried
+
+1. **Single step tasks.** I saved 3,000 moments from real flights (scripted, scripted with random kicks, and random). Each one rebuilds the exact sim state, so any reply can be scored by actually flying it. The model sees one moment and replies once.
+2. **Four rewards, logged separately.** Format (does the reply parse), prediction (how close it got to where the rocket really is one second later), calibration (does the stated confidence match), and action (fly the action for one second, then the scripted controller finishes the flight and we score the landing).
+3. **Two runs with the same budget** (GRPO with LoRA, 4.5 hours each on one L4 GPU): **A** with all four rewards and **B** without the prediction reward, to see whether learning to predict helps flying.
+4. **Then multi turn GRPO on top of A** (**C**, 30 steps on whole flights), to see if flying full flights fixes what single steps missed.
+5. **Every model then flew 100 flights on its own** (50 easy, 50 medium), next to the scripted controller, random actions and the untrained model.
+
+### What happened
 
 | pilot (100 flights, easy + medium) | landed | crashed | flew away | tipped over | prediction hits | same, for the constant speed guess |
 |---|---|---|---|---|---|---|
@@ -66,13 +76,22 @@ A second attempt (8 Dec 2026), this time with single decisions instead of whole 
 
 ![untrained vs trained on the same start](results/rl/untrained_vs_trained.gif)
 
-* **A became a near perfect one second forecaster by not flying.** Its hits on held out states went from 29.3% to 98.4%. On full flights it holds a throttle of about 0.33 with no tilt, which keeps its speed almost constant (a median change of 0.43 m/s per second, against 3.06 for the scripted controller), and then predicts that nothing changes. 74.8% of its predictions are the constant speed guess. It hit the ground in all 100 flights. That's reward hacking of the prediction reward: making the future easy beats predicting it.
-* **B stayed close to the untrained model.** Both copy the example reply in the prompt (throttle 0.8, tilt -2) and fly away. The one second action reward actually liked that reply: throttle 0.8 for one second, then the scripted controller, scored 1.073 on held out states against 0.942 for everything else. A good opening move isn't a policy you can repeat every turn.
-* **The action reward barely moved in either run** (0.949 to 0.981 for A, 0.968 for B) because the scripted controller rescues almost any first second.
+* **A became a near perfect one second forecaster by not flying.** Its hits on held out moments went from 29.3% to 98.4%. On real flights it holds a throttle of about 0.33 with no tilt, which keeps its speed almost constant (a median change of 0.43 m/s per second, against 3.06 for the scripted controller), and then predicts that nothing changes. 74.8% of its predictions are exactly that guess, and on its own flights that guess is right 100% of the time, so A is no better than it. It hit the ground in all 100 flights, at a mean of 34.59 m/s on easy and 37.44 m/s on medium. That's reward hacking: making the future easy to predict paid more than predicting it.
+* **B stayed close to the untrained model.** Both copy the example reply in the prompt (throttle 0.8, tilt -2) and fly away. The one second action reward actually liked that reply: throttle 0.8 for one second, then the scripted controller, scored 1.073 on held out moments against 0.942 for everything else. A good opening move isn't a policy you can repeat every second.
+* **The action reward barely moved in either run** (0.949 to 0.981 for A, 0.968 for B), because the scripted controller rescues almost any first second.
+* **Multi turn GRPO on top of A didn't rescue it.** All 960 training flights crashed, so there was never a landing to reinforce. C still crashed all 100 flights, a little softer than A (30.40 m/s against 34.59 on easy), and now uses throttle 0.35 on every turn.
 
-* **Multi turn GRPO on top of A didn't rescue it.** All 960 training flights crashed, so there was never a landing to reinforce. The result (C) still crashed all 100 flights, a little softer than A (30.40 m/s against 34.59 on easy), and now uses throttle 0.35 on every turn.
+**What I take from it:** a prediction reward is only safe if the agent can't make the world easier to predict. Here it could, and it did. This "dark room" effect has been seen before in text tasks ([Wang 2026](https://arxiv.org/abs/2607.21273)), and a related collapse to doing nothing was reported for small models flying a quadrotor ([Filatov et al. 2026](https://arxiv.org/abs/2607.21626)). As far as I can tell this is the first time it shows up in a physics control task with a direct measure of the agent steering its own state.
 
-Charts: [reward curves](results/rl/reward_curves.png), [how each flight ended](results/rl/landing_rates.png), [calibration](results/rl/calibration.png). Every failure mode with an example flight: [results/rl/failure_examples.md](results/rl/failure_examples.md).
+### What I'm trying next
+
+Three follow up runs, same setup as A, 3 hours each:
+
+* **D:** prediction and confidence are paid only for beating the constant speed guess, so predicting "nothing changes" earns zero. On 200 test moments this widens the gap between the shortcut and the scripted controller's replies from 0.069 to 0.262.
+* **E:** A's rewards, but advantages scaled once per training step instead of once per group, to test whether the hack comes from how GRPO scales small differences.
+* **F:** D's reward, plus the action held for 3 seconds before the scripted controller takes over, plus E's scaling.
+
+Charts: [reward curves](results/rl/reward_curves.png), [how each flight ended](results/rl/landing_rates.png), [calibration](results/rl/calibration.png). Every failure mode with an example flight: [results/rl/failure_examples.md](results/rl/failure_examples.md). Compute and cost: [docs/rl/compute.md](docs/rl/compute.md).
 
 ## Try it
 
@@ -262,6 +281,8 @@ Hard tops out around half for any controller. To touch down you need less than 5
 * [Know Thyself: Evaluating Self-prediction Capabilities in LM Agents](https://library.sparai.org/attachments/reports/rechWg1TuUP4o1vsT/know-thyself-evaluating-self-prediction-capabilities-in-lm-agents-4o1vst.pdf). Finds agents are poor at predicting their own outcomes, in text tasks.
 * [Self-Simulation as Knowledge Restatement in LLM Agents](https://arxiv.org/pdf/2611.38541v1). Argues world model claims need trivial baselines next to them, which is why the "nothing changes" column exists.
 * [LLMPC: Large Language Model Predictive Control](https://arxiv.org/abs/2501.02486). LLMs as planners inside a control loop.
+* Wang, [The Dark Room in the Reward Channel](https://arxiv.org/abs/2607.21273) (2026). GRPO trained Qwen3 agents paid for predicting their next observation collapse into states that are easy to predict, in text environments. The closest match to what run A did.
+* Filatov et al., [Discrete Action Space as a Prerequisite for GRPO Convergence in Small-Model Continuous Control](https://arxiv.org/abs/2607.21626) (2026). Plain GRPO on a small Qwen model flying a quadrotor collapses to doing nothing. A small menu of actions fixes it.
 
 ## Limitations
 
@@ -269,8 +290,9 @@ Hard tops out around half for any controller. To touch down you need less than 5
 
 ## What's next
 
-* **Longer and gentler training.** 40 GRPO steps is very little. Next: more steps, more flights per step, and a curriculum that starts closer to the ground so landings are less rare and GRPO has something to reinforce.
-* **Teach confidence properly.** Copy the scripted pilot with confidences that match how often a model of this size is actually right, instead of a fixed 0.8.
+* **Fix the reward, then fly.** The runs D, E and F above. If the shortcut goes away, the next step is a reverse curriculum: let the scripted controller fly most of the way down and hand the model only the last few seconds, then hand over earlier as it gets better, so GRPO sees landings to learn from.
+* **Check the big models for the same habit.** Tell frontier models they are scored on prediction, on landing, or both, and measure how often they freeze the rocket to make it predictable. No training needed.
+* **Teach confidence properly.** Score confidence on whether a prediction beats the constant speed guess, not just on whether it lands inside the tolerance.
 * **More models.** Bigger open models through the same free APIs, and a full 20 flights for every model in the table.
 
 ## Citation

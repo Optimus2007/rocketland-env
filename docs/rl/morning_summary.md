@@ -1,4 +1,4 @@
-1. Trained Qwen3-1.7B with single step GRPO on Modal L4s, about $11.13 of credit (COMPUTE.md). Kaggle stayed queued.
+1. Trained Qwen3-1.7B with single step GRPO on Modal L4s, about $11.13 of credit (docs/rl/compute.md). Kaggle stayed queued.
 2. A (all rewards): held out prediction hits went from 29.3% to 98.4%. B (no prediction reward): 29.3% to 29.6%.
 3. On full flights nothing landed: A crashed 100/100, B flew away 99/100, untrained flew away 100/100. Scripted: 98/100.
 4. A hacked the prediction reward: it holds throttle about 0.33 so speed barely changes, then predicts "nothing changes" (74.8% of turns).
