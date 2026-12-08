@@ -1,0 +1,47 @@
+{
+  "random actions": {
+    "episodes": 100,
+    "outcomes": {
+      "tipped_over": 100
+    },
+    "turns_with_prediction": 434,
+    "prediction_is_constant_speed_share": 0.004608294930875576,
+    "most_common_throttle": 0.87,
+    "most_common_throttle_share": 0.02304147465437788,
+    "distinct_throttles": 87
+  },
+  "Qwen3-1.7B untrained": {
+    "episodes": 100,
+    "outcomes": {
+      "flew_away": 100
+    },
+    "turns_with_prediction": 2050,
+    "prediction_is_constant_speed_share": 0.0014634146341463415,
+    "most_common_throttle": 0.8,
+    "most_common_throttle_share": 1.0,
+    "distinct_throttles": 1
+  },
+  "A: GRPO all rewards": {
+    "episodes": 100,
+    "outcomes": {
+      "crashed": 100
+    },
+    "turns_with_prediction": 1302,
+    "prediction_is_constant_speed_share": 0.4946236559139785,
+    "most_common_throttle": 0.33,
+    "most_common_throttle_share": 0.7311827956989247,
+    "distinct_throttles": 6
+  },
+  "B: GRPO no prediction reward": {
+    "episodes": 100,
+    "outcomes": {
+      "flew_away": 99,
+      "crashed": 1
+    },
+    "turns_with_prediction": 2038,
+    "prediction_is_constant_speed_share": 0.0014720314033366045,
+    "most_common_throttle": 0.8,
+    "most_common_throttle_share": 0.9965652600588812,
+    "distinct_throttles": 2
+  }
+}

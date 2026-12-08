@@ -1,0 +1,136 @@
+"""Look for reward hacking in full flights and print one example flight per failure mode.
+
+    python -m analysis.rl_failures --out results/rl/failure_examples.md \
+        "label=run_dir" "label=run_dir" ...
+
+For every pilot it counts how often the reply's prediction is just the constant speed
+guess (alt + vz, same vz), how often the throttle sits at one value, and how each flight
+ended. Then it writes a short turn by turn table for the first flight of each outcome.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from collections import Counter
+from pathlib import Path
+
+from analysis.rl_report import classify
+from rocketland.logging_utils import read_episode
+
+
+def load(path: Path) -> tuple[dict, list[dict], dict]:
+    """Header, turns (each with the true alt and vz at that moment added), result."""
+    header, turns, result, state = {}, [], {}, {}
+    for line in path.read_text().splitlines():
+        if not line.strip():
+            continue
+        r = json.loads(line)
+        if r["type"] == "header":
+            header = r
+        elif r["type"] == "step":
+            state[round(r["t"], 2)] = r
+        elif r["type"] == "turn":
+            turns.append(r)
+        elif r["type"] == "result":
+            result = r
+    for t in turns:
+        s = state[round(t["t"], 2)]
+        t["alt"], t["vz"] = s["z"], s["vz"]
+    return header, turns, result
+
+
+def outcome_name(path: Path) -> str:
+    return classify(read_episode(path))
+
+
+def pilot_stats(run_dir: Path) -> tuple[dict, dict[str, Path]]:
+    files = sorted(p for p in (run_dir / "episodes").glob("*.jsonl") if not p.name.startswith("._"))
+    n_turns = naive_like = 0
+    throttles: Counter = Counter()
+    outcomes: Counter = Counter()
+    first: dict[str, Path] = {}
+    for f in files:
+        _, turns, _ = load(f)
+        name = outcome_name(f)
+        outcomes[name] += 1
+        first.setdefault(name, f)
+        for t in turns:
+            pred = t.get("prediction")
+            if not pred:
+                continue
+            alt, vz = t["alt"], t["vz"]
+            n_turns += 1
+            if abs(pred["alt_m"] - (alt + vz)) <= 0.15 and abs(pred["vz_mps"] - vz) <= 0.15:
+                naive_like += 1
+            throttles[round(t["action"]["requested_throttle"], 2)] += 1
+    top = throttles.most_common(1)[0] if throttles else (None, 0)
+    return (
+        {
+            "episodes": len(files),
+            "outcomes": dict(outcomes),
+            "turns_with_prediction": n_turns,
+            "prediction_is_constant_speed_share": naive_like / n_turns if n_turns else None,
+            "most_common_throttle": top[0],
+            "most_common_throttle_share": top[1] / n_turns if n_turns else None,
+            "distinct_throttles": len(throttles),
+        },
+        first,
+    )
+
+
+def flight_table(path: Path, max_rows: int = 8) -> str:
+    header, turns, result = load(path)
+    rows = turns if len(turns) <= max_rows else turns[: max_rows - 2] + turns[-2:]
+    lines = [
+        f"`{path}` ({header.get('tier')} seed {header.get('seed')}), "
+        f"{len(turns)} turns, ended: {outcome_name(path)}"
+        + (
+            f", impact {result['touchdown']['impact_speed']:.1f} m/s"
+            if result.get("touchdown")
+            else ""
+        ),
+        "",
+        "| t (s) | alt (m) | vz (m/s) | throttle | tilt (deg) | predicted alt | predicted vz | conf | hit |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    shown = set()
+    for t in rows:
+        if turns.index(t) > 0 and turns.index(t) - 1 not in shown and len(shown) > 0:
+            lines.append("| ... | | | | | | | | |")
+        shown.add(turns.index(t))
+        alt, vz = t["alt"], t["vz"]
+        p = t.get("prediction") or {}
+        a = t["action"]
+        lines.append(
+            f"| {t['t']:.0f} | {alt:.1f} | {vz:.1f} | {a['requested_throttle']:.2f} | "
+            f"{a.get('target_tilt_deg') if a.get('target_tilt_deg') is not None else a.get('requested_gimbal_deg', 0.0):.1f} | "
+            f"{p.get('alt_m', '')} | {p.get('vz_mps', '')} | {p.get('confidence', '')} | "
+            f"{'yes' if t.get('hit') else 'no'} |"
+        )
+    return "\n".join(lines)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("pilots", nargs="+", help="label=run_dir")
+    ap.add_argument("--out", type=Path, required=True)
+    args = ap.parse_args()
+    md = ["# Failure modes in full flights", ""]
+    stats = {}
+    for spec in args.pilots:
+        label, d = spec.split("=", 1)
+        s, first = pilot_stats(Path(d))
+        stats[label] = s
+        md += [f"## {label}", "", "```", json.dumps(s, indent=2), "```", ""]
+        for name, f in sorted(first.items()):
+            if name == "landed":
+                continue
+            md += [f"### {name}", "", flight_table(f), ""]
+    args.out.write_text("\n".join(md))
+    args.out.with_suffix(".json").write_text(json.dumps(stats, indent=2))
+    print(json.dumps(stats, indent=2))
+
+
+if __name__ == "__main__":
+    main()
