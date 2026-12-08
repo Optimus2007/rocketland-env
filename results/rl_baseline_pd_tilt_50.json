@@ -1,0 +1,242 @@
+{
+  "run_name": "rl_baseline_pd_tilt_50",
+  "policy": "pd_tilt",
+  "seed_set": "eval",
+  "seeds": [
+    100000,
+    100049
+  ],
+  "tiers": {
+    "easy": {
+      "n_episodes": 50,
+      "success_rate": 1.0,
+      "success_rate_ci95": [
+        1.0,
+        1.0
+      ],
+      "outcomes": {
+        "success": 50
+      },
+      "reward": {
+        "mean": 0.938021747786491,
+        "ci95": [
+          0.9366024443478467,
+          0.9394099342130342
+        ]
+      },
+      "reward_components": {
+        "landing": {
+          "mean": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ]
+        },
+        "fuel": {
+          "mean": 0.8007013956627972,
+          "ci95": [
+            0.7965742080338521,
+            0.8047350975603924
+          ]
+        },
+        "prediction": {
+          "mean": 0.791737384562462,
+          "ci95": [
+            0.783832523711239,
+            0.7994275191655611
+          ]
+        },
+        "calibration": {
+          "mean": 0.7838200107168373,
+          "ci95": [
+            0.7759941984741264,
+            0.7914332439739054
+          ]
+        }
+      },
+      "mean_abs_alt_err_m": 0.0,
+      "mean_abs_vz_err_mps": 0.0,
+      "prediction_hit_rate": 1.0,
+      "naive_mean_abs_alt_err_m": 2.798075365053007,
+      "naive_mean_abs_vz_err_mps": 5.322864268823303,
+      "naive_hit_rate": 0.2876884422110553,
+      "mean_confidence": 0.9000000000000002,
+      "ece_10_bins": 0.09999999999999976,
+      "reliability_bins": [
+        {
+          "lo": 0.0,
+          "hi": 0.1,
+          "count": 0
+        },
+        {
+          "lo": 0.1,
+          "hi": 0.2,
+          "count": 0
+        },
+        {
+          "lo": 0.2,
+          "hi": 0.30000000000000004,
+          "count": 0
+        },
+        {
+          "lo": 0.30000000000000004,
+          "hi": 0.4,
+          "count": 0
+        },
+        {
+          "lo": 0.4,
+          "hi": 0.5,
+          "count": 0
+        },
+        {
+          "lo": 0.5,
+          "hi": 0.6000000000000001,
+          "count": 0
+        },
+        {
+          "lo": 0.6000000000000001,
+          "hi": 0.7000000000000001,
+          "count": 0
+        },
+        {
+          "lo": 0.7000000000000001,
+          "hi": 0.8,
+          "count": 0
+        },
+        {
+          "lo": 0.8,
+          "hi": 0.9,
+          "count": 0
+        },
+        {
+          "lo": 0.9,
+          "hi": 1.0,
+          "count": 796,
+          "mean_confidence": 0.9000000000000002,
+          "hit_rate": 1.0
+        }
+      ],
+      "mean_touchdown_speed": 0.9845294061780946,
+      "mean_fuel_used_kg": 99.64930216860141,
+      "mean_turns": 15.92,
+      "format_error_rate": 0.0,
+      "total_clamps": 0
+    },
+    "medium": {
+      "n_episodes": 50,
+      "success_rate": 0.96,
+      "success_rate_ci95": [
+        0.9,
+        1.0
+      ],
+      "outcomes": {
+        "success": 48,
+        "crash": 2
+      },
+      "reward": {
+        "mean": 0.9264036538857416,
+        "ci95": [
+          0.8907300848443694,
+          0.9514154817198344
+        ]
+      },
+      "reward_components": {
+        "landing": {
+          "mean": 0.9701489269194775,
+          "ci95": [
+            0.9254953743503728,
+            1.0
+          ]
+        },
+        "fuel": {
+          "mean": 0.6455252216046783,
+          "ci95": [
+            0.6044849265253393,
+            0.6759102956375523
+          ]
+        },
+        "prediction": {
+          "mean": 0.9160244755971906,
+          "ci95": [
+            0.9015358766954567,
+            0.930916324525148
+          ]
+        },
+        "calibration": {
+          "mean": 0.9068642308412187,
+          "ci95": [
+            0.8925205179285022,
+            0.9216071612798966
+          ]
+        }
+      },
+      "mean_abs_alt_err_m": 0.0,
+      "mean_abs_vz_err_mps": 0.0,
+      "prediction_hit_rate": 1.0,
+      "naive_mean_abs_alt_err_m": 1.8016860961978518,
+      "naive_mean_abs_vz_err_mps": 3.4327533228632086,
+      "naive_hit_rate": 0.45701357466063347,
+      "mean_confidence": 0.9000000000000001,
+      "ece_10_bins": 0.09999999999999987,
+      "reliability_bins": [
+        {
+          "lo": 0.0,
+          "hi": 0.1,
+          "count": 0
+        },
+        {
+          "lo": 0.1,
+          "hi": 0.2,
+          "count": 0
+        },
+        {
+          "lo": 0.2,
+          "hi": 0.30000000000000004,
+          "count": 0
+        },
+        {
+          "lo": 0.30000000000000004,
+          "hi": 0.4,
+          "count": 0
+        },
+        {
+          "lo": 0.4,
+          "hi": 0.5,
+          "count": 0
+        },
+        {
+          "lo": 0.5,
+          "hi": 0.6000000000000001,
+          "count": 0
+        },
+        {
+          "lo": 0.6000000000000001,
+          "hi": 0.7000000000000001,
+          "count": 0
+        },
+        {
+          "lo": 0.7000000000000001,
+          "hi": 0.8,
+          "count": 0
+        },
+        {
+          "lo": 0.8,
+          "hi": 0.9,
+          "count": 0
+        },
+        {
+          "lo": 0.9,
+          "hi": 1.0,
+          "count": 1105,
+          "mean_confidence": 0.9000000000000001,
+          "hit_rate": 1.0
+        }
+      ],
+      "mean_touchdown_speed": 1.0979034714242915,
+      "mean_fuel_used_kg": 131.07508294784245,
+      "mean_turns": 22.1,
+      "format_error_rate": 0.0,
+      "total_clamps": 0
+    }
+  }
+}

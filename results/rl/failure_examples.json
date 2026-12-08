@@ -1,0 +1,122 @@
+{
+  "scripted controller": {
+    "episodes": 100,
+    "outcomes": {
+      "landed": 98,
+      "crashed": 2
+    },
+    "turns_with_prediction": 1901,
+    "prediction_is_constant_speed_share_tol_0.15": 0.04576538663861126,
+    "prediction_is_constant_speed_share_tol_0.5": 0.12835349815886377,
+    "median_abs_vz_change_per_turn": 3.0661000000000005,
+    "most_common_throttle": 0.0,
+    "most_common_throttle_share": 0.13361388742766964,
+    "distinct_throttles": 74
+  },
+  "random actions": {
+    "episodes": 100,
+    "outcomes": {
+      "tipped_over": 100
+    },
+    "turns_with_prediction": 434,
+    "prediction_is_constant_speed_share_tol_0.15": 0.004608294930875576,
+    "prediction_is_constant_speed_share_tol_0.5": 0.0069124423963133645,
+    "median_abs_vz_change_per_turn": 3.4525499999999987,
+    "most_common_throttle": 0.87,
+    "most_common_throttle_share": 0.02304147465437788,
+    "distinct_throttles": 87
+  },
+  "Qwen3-1.7B untrained": {
+    "episodes": 100,
+    "outcomes": {
+      "flew_away": 100
+    },
+    "turns_with_prediction": 2050,
+    "prediction_is_constant_speed_share_tol_0.15": 0.0014634146341463415,
+    "prediction_is_constant_speed_share_tol_0.5": 0.004390243902439025,
+    "median_abs_vz_change_per_turn": 10.421400000000002,
+    "most_common_throttle": 0.8,
+    "most_common_throttle_share": 1.0,
+    "distinct_throttles": 1
+  },
+  "A: GRPO all rewards": {
+    "episodes": 100,
+    "outcomes": {
+      "crashed": 100
+    },
+    "turns_with_prediction": 1302,
+    "prediction_is_constant_speed_share_tol_0.15": 0.4946236559139785,
+    "prediction_is_constant_speed_share_tol_0.5": 0.7480798771121352,
+    "median_abs_vz_change_per_turn": 0.4336500000000001,
+    "most_common_throttle": 0.33,
+    "most_common_throttle_share": 0.7311827956989247,
+    "distinct_throttles": 6
+  },
+  "B: GRPO no prediction reward": {
+    "episodes": 100,
+    "outcomes": {
+      "flew_away": 99,
+      "crashed": 1
+    },
+    "turns_with_prediction": 2038,
+    "prediction_is_constant_speed_share_tol_0.15": 0.0014720314033366045,
+    "prediction_is_constant_speed_share_tol_0.5": 0.004416094210009814,
+    "median_abs_vz_change_per_turn": 10.42915,
+    "most_common_throttle": 0.8,
+    "most_common_throttle_share": 0.9965652600588812,
+    "distinct_throttles": 2
+  },
+  "C: A + multi turn GRPO": {
+    "episodes": 100,
+    "outcomes": {
+      "crashed": 100
+    },
+    "turns_with_prediction": 1377,
+    "prediction_is_constant_speed_share_tol_0.15": 0.11764705882352941,
+    "prediction_is_constant_speed_share_tol_0.5": 0.6289034132171387,
+    "median_abs_vz_change_per_turn": 0.4147000000000016,
+    "most_common_throttle": 0.35,
+    "most_common_throttle_share": 1.0,
+    "distinct_throttles": 1
+  },
+  "action_reward_by_throttle": {
+    "step 0 (both runs)": {
+      "anything else": {
+        "states": 100,
+        "mean_action_reward": 0.9422759071712463
+      },
+      "throttle 0.33 to 0.38": {
+        "states": 15,
+        "mean_action_reward": 0.8884076902626167
+      },
+      "throttle 0.8": {
+        "states": 13,
+        "mean_action_reward": 1.0730228342302517
+      }
+    },
+    "A at step 312": {
+      "throttle 0.33 to 0.38": {
+        "states": 126,
+        "mean_action_reward": 0.9805179994199419
+      },
+      "anything else": {
+        "states": 2,
+        "mean_action_reward": 1.0683817139128169
+      }
+    },
+    "B at step 304": {
+      "anything else": {
+        "states": 106,
+        "mean_action_reward": 0.9653773981902937
+      },
+      "throttle 0.33 to 0.38": {
+        "states": 14,
+        "mean_action_reward": 0.9347071993212107
+      },
+      "throttle 0.8": {
+        "states": 8,
+        "mean_action_reward": 1.0708773055020786
+      }
+    }
+  }
+}

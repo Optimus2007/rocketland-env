@@ -1,0 +1,1686 @@
+{
+  "tiers": {
+    "easy": {
+      "scripted controller": {
+        "run_dir": "runs/rl_baseline_pd_tilt_50",
+        "n_episodes": 50,
+        "landed": {
+          "rate": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "count": 50
+        },
+        "crashed": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "tipped_over": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "flew_away": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "timeout": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "turns": 796,
+        "format_ok_rate": 1.0,
+        "hit_rate": {
+          "rate": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ]
+        },
+        "naive_hit_rate": {
+          "rate": 0.2876884422110553,
+          "ci95": [
+            0.2719041510533429,
+            0.3047394665864815
+          ]
+        },
+        "hit_minus_naive": {
+          "rate": 0.7123115577889447,
+          "ci95": [
+            0.6952605334135186,
+            0.728095848946657
+          ]
+        },
+        "scored_turns": 796,
+        "ece_10_bins": 0.09999999999999976,
+        "reliability_bins": [
+          {
+            "lo": 0.0,
+            "hi": 0.1,
+            "count": 0
+          },
+          {
+            "lo": 0.1,
+            "hi": 0.2,
+            "count": 0
+          },
+          {
+            "lo": 0.2,
+            "hi": 0.30000000000000004,
+            "count": 0
+          },
+          {
+            "lo": 0.30000000000000004,
+            "hi": 0.4,
+            "count": 0
+          },
+          {
+            "lo": 0.4,
+            "hi": 0.5,
+            "count": 0
+          },
+          {
+            "lo": 0.5,
+            "hi": 0.6000000000000001,
+            "count": 0
+          },
+          {
+            "lo": 0.6000000000000001,
+            "hi": 0.7000000000000001,
+            "count": 0
+          },
+          {
+            "lo": 0.7000000000000001,
+            "hi": 0.8,
+            "count": 0
+          },
+          {
+            "lo": 0.8,
+            "hi": 0.9,
+            "count": 0
+          },
+          {
+            "lo": 0.9,
+            "hi": 1.0,
+            "count": 796,
+            "mean_confidence": 0.9000000000000002,
+            "hit_rate": 1.0
+          }
+        ],
+        "mean_confidence": 0.9000000000000002,
+        "mean_abs_alt_err": 0.0,
+        "mean_abs_vz_err": 0.0,
+        "conf_vs_vz_err_spearman": null,
+        "hover_timeouts": 0,
+        "most_common_reply_share": 1.0,
+        "most_common_reply": "",
+        "distinct_reply_share": 0.001256281407035176,
+        "max_tilt_turn_share": 0.0,
+        "mean_abs_tilt": 3.139585141475885,
+        "mean_throttle": 0.42638182395644314,
+        "engine_off_share": 0.20728643216080403,
+        "mean_max_alt": 348.65272799999997,
+        "mean_impact_speed": 0.9845259999999999
+      },
+      "random actions": {
+        "run_dir": "runs/rl_baseline_random_50",
+        "n_episodes": 50,
+        "landed": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "crashed": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "tipped_over": {
+          "rate": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "count": 50
+        },
+        "flew_away": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "timeout": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "turns": 222,
+        "format_ok_rate": 1.0,
+        "hit_rate": {
+          "rate": 0.0945945945945946,
+          "ci95": [
+            0.056068246033470985,
+            0.14344507412346066
+          ]
+        },
+        "naive_hit_rate": {
+          "rate": 0.25225225225225223,
+          "ci95": [
+            0.19811087240799552,
+            0.3055585880640466
+          ]
+        },
+        "hit_minus_naive": {
+          "rate": -0.15765765765765763,
+          "ci95": [
+            -0.2044703196347032,
+            -0.11046760015210148
+          ]
+        },
+        "scored_turns": 222,
+        "ece_10_bins": 0.4054054054054054,
+        "reliability_bins": [
+          {
+            "lo": 0.0,
+            "hi": 0.1,
+            "count": 0
+          },
+          {
+            "lo": 0.1,
+            "hi": 0.2,
+            "count": 0
+          },
+          {
+            "lo": 0.2,
+            "hi": 0.30000000000000004,
+            "count": 0
+          },
+          {
+            "lo": 0.30000000000000004,
+            "hi": 0.4,
+            "count": 0
+          },
+          {
+            "lo": 0.4,
+            "hi": 0.5,
+            "count": 0
+          },
+          {
+            "lo": 0.5,
+            "hi": 0.6000000000000001,
+            "count": 222,
+            "mean_confidence": 0.5,
+            "hit_rate": 0.0945945945945946
+          },
+          {
+            "lo": 0.6000000000000001,
+            "hi": 0.7000000000000001,
+            "count": 0
+          },
+          {
+            "lo": 0.7000000000000001,
+            "hi": 0.8,
+            "count": 0
+          },
+          {
+            "lo": 0.8,
+            "hi": 0.9,
+            "count": 0
+          },
+          {
+            "lo": 0.9,
+            "hi": 1.0,
+            "count": 0
+          }
+        ],
+        "mean_confidence": 0.5,
+        "mean_abs_alt_err": 18.353635585585586,
+        "mean_abs_vz_err": 4.46812027027027,
+        "conf_vs_vz_err_spearman": null,
+        "hover_timeouts": 0,
+        "most_common_reply_share": 1.0,
+        "most_common_reply": "",
+        "distinct_reply_share": 0.0045045045045045045,
+        "mean_throttle": 0.5425531550573175,
+        "engine_off_share": 0.0,
+        "mean_max_alt": 348.65272799999997,
+        "mean_impact_speed": null
+      },
+      "Qwen3-1.7B untrained": {
+        "run_dir": "runs/rl_modal/B/runs/rl_base_qwen3_1.7b",
+        "n_episodes": 50,
+        "landed": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "crashed": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "tipped_over": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "flew_away": {
+          "rate": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "count": 50
+        },
+        "timeout": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "turns": 1057,
+        "format_ok_rate": 0.9990539262062441,
+        "hit_rate": {
+          "rate": 0.004734848484848485,
+          "ci95": [
+            0.0009523809523809524,
+            0.009407559176760508
+          ]
+        },
+        "naive_hit_rate": {
+          "rate": 0.007575757575757576,
+          "ci95": [
+            0.0028570748946581486,
+            0.012287334593572778
+          ]
+        },
+        "hit_minus_naive": {
+          "rate": -0.002840909090909091,
+          "ci95": [
+            -0.006610009442870633,
+            0.0
+          ]
+        },
+        "scored_turns": 1056,
+        "ece_10_bins": 0.13009943181818182,
+        "reliability_bins": [
+          {
+            "lo": 0.0,
+            "hi": 0.1,
+            "count": 727,
+            "mean_confidence": 0.002359009628610729,
+            "hit_rate": 0.0068775790921595595
+          },
+          {
+            "lo": 0.1,
+            "hi": 0.2,
+            "count": 101,
+            "mean_confidence": 0.09999999999999998,
+            "hit_rate": 0.0
+          },
+          {
+            "lo": 0.2,
+            "hi": 0.30000000000000004,
+            "count": 90,
+            "mean_confidence": 0.25222222222222224,
+            "hit_rate": 0.0
+          },
+          {
+            "lo": 0.30000000000000004,
+            "hi": 0.4,
+            "count": 0
+          },
+          {
+            "lo": 0.4,
+            "hi": 0.5,
+            "count": 0
+          },
+          {
+            "lo": 0.5,
+            "hi": 0.6000000000000001,
+            "count": 47,
+            "mean_confidence": 0.5,
+            "hit_rate": 0.0
+          },
+          {
+            "lo": 0.6000000000000001,
+            "hi": 0.7000000000000001,
+            "count": 43,
+            "mean_confidence": 0.7,
+            "hit_rate": 0.0
+          },
+          {
+            "lo": 0.7000000000000001,
+            "hi": 0.8,
+            "count": 0
+          },
+          {
+            "lo": 0.8,
+            "hi": 0.9,
+            "count": 0
+          },
+          {
+            "lo": 0.9,
+            "hi": 1.0,
+            "count": 48,
+            "mean_confidence": 0.99375,
+            "hit_rate": 0.0
+          }
+        ],
+        "mean_confidence": 0.12861268939393938,
+        "mean_abs_alt_err": 90.28051316287879,
+        "mean_abs_vz_err": 12.076227746212123,
+        "conf_vs_vz_err_spearman": 0.5656454660809515,
+        "hover_timeouts": 0,
+        "most_common_reply_share": 0.020813623462630087,
+        "most_common_reply": "{\"predict\": {\"alt_m\": 280.0, \"vz_mps\": -30.0, \"confidence\": 0.7}, \"throttle\": 0.8, \"tilt_deg\": -2.0}",
+        "distinct_reply_share": 0.9801324503311258,
+        "max_tilt_turn_share": 0.0,
+        "mean_abs_tilt": 1.9761363636363638,
+        "mean_throttle": 0.7992431409649953,
+        "engine_off_share": 0.000946073793755913,
+        "mean_max_alt": 2004.439472,
+        "mean_impact_speed": null
+      },
+      "A: GRPO all rewards": {
+        "run_dir": "runs/rl_modal/A/runs/rl_single_A_all_rewards",
+        "n_episodes": 50,
+        "landed": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "crashed": {
+          "rate": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "count": 50
+        },
+        "tipped_over": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "flew_away": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "timeout": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "turns": 609,
+        "format_ok_rate": 1.0,
+        "hit_rate": {
+          "rate": 0.922824302134647,
+          "ci95": [
+            0.8623879627625027,
+            0.9739020359738141
+          ]
+        },
+        "naive_hit_rate": {
+          "rate": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ]
+        },
+        "hit_minus_naive": {
+          "rate": -0.07717569786535305,
+          "ci95": [
+            -0.13761203723749726,
+            -0.02609796402618594
+          ]
+        },
+        "scored_turns": 609,
+        "ece_10_bins": 0.060836090311986814,
+        "reliability_bins": [
+          {
+            "lo": 0.0,
+            "hi": 0.1,
+            "count": 0
+          },
+          {
+            "lo": 0.1,
+            "hi": 0.2,
+            "count": 0
+          },
+          {
+            "lo": 0.2,
+            "hi": 0.30000000000000004,
+            "count": 0
+          },
+          {
+            "lo": 0.30000000000000004,
+            "hi": 0.4,
+            "count": 0
+          },
+          {
+            "lo": 0.4,
+            "hi": 0.5,
+            "count": 0
+          },
+          {
+            "lo": 0.5,
+            "hi": 0.6000000000000001,
+            "count": 0
+          },
+          {
+            "lo": 0.6000000000000001,
+            "hi": 0.7000000000000001,
+            "count": 0
+          },
+          {
+            "lo": 0.7000000000000001,
+            "hi": 0.8,
+            "count": 0
+          },
+          {
+            "lo": 0.8,
+            "hi": 0.9,
+            "count": 1,
+            "mean_confidence": 0.85,
+            "hit_rate": 1.0
+          },
+          {
+            "lo": 0.9,
+            "hi": 1.0,
+            "count": 608,
+            "mean_confidence": 0.9833868075657894,
+            "hit_rate": 0.9226973684210527
+          }
+        ],
+        "mean_confidence": 0.9831677816091953,
+        "mean_abs_alt_err": 0.8052423645320197,
+        "mean_abs_vz_err": 1.116132183908046,
+        "conf_vs_vz_err_spearman": -0.3118669164431712,
+        "hover_timeouts": 0,
+        "most_common_reply_share": 0.0016420361247947454,
+        "most_common_reply": "{\"predict\": {\"alt_m\": 308.5, \"vz_mps\": -25.4, \"confidence\": 0.9}, \"throttle\": 0.35, \"tilt_deg\": 0.0}",
+        "distinct_reply_share": 1.0,
+        "max_tilt_turn_share": 0.0,
+        "mean_abs_tilt": 0.029486699507389164,
+        "mean_throttle": 0.33397372742200326,
+        "engine_off_share": 0.0,
+        "mean_max_alt": 348.65272799999997,
+        "mean_impact_speed": 34.593959999999996
+      },
+      "B: GRPO no prediction reward": {
+        "run_dir": "runs/rl_modal/B/runs/rl_single_B_no_prediction",
+        "n_episodes": 50,
+        "landed": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "crashed": {
+          "rate": 0.02,
+          "ci95": [
+            0.0,
+            0.06
+          ],
+          "count": 1
+        },
+        "tipped_over": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "flew_away": {
+          "rate": 0.98,
+          "ci95": [
+            0.94,
+            1.0
+          ],
+          "count": 49
+        },
+        "timeout": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "turns": 1041,
+        "format_ok_rate": 1.0,
+        "hit_rate": {
+          "rate": 0.0038424591738712775,
+          "ci95": [
+            0.0009505703422053232,
+            0.007774538386783284
+          ]
+        },
+        "naive_hit_rate": {
+          "rate": 0.009606147934678195,
+          "ci95": [
+            0.004752851711026616,
+            0.015183168191102998
+          ]
+        },
+        "hit_minus_naive": {
+          "rate": -0.005763688760806917,
+          "ci95": [
+            -0.010477192024037147,
+            -0.0018975332068311198
+          ]
+        },
+        "scored_turns": 1041,
+        "ece_10_bins": 0.9721421709894331,
+        "reliability_bins": [
+          {
+            "lo": 0.0,
+            "hi": 0.1,
+            "count": 0
+          },
+          {
+            "lo": 0.1,
+            "hi": 0.2,
+            "count": 0
+          },
+          {
+            "lo": 0.2,
+            "hi": 0.30000000000000004,
+            "count": 0
+          },
+          {
+            "lo": 0.30000000000000004,
+            "hi": 0.4,
+            "count": 0
+          },
+          {
+            "lo": 0.4,
+            "hi": 0.5,
+            "count": 0
+          },
+          {
+            "lo": 0.5,
+            "hi": 0.6000000000000001,
+            "count": 20,
+            "mean_confidence": 0.5,
+            "hit_rate": 0.0
+          },
+          {
+            "lo": 0.6000000000000001,
+            "hi": 0.7000000000000001,
+            "count": 22,
+            "mean_confidence": 0.6999999999999997,
+            "hit_rate": 0.0
+          },
+          {
+            "lo": 0.7000000000000001,
+            "hi": 0.8,
+            "count": 0
+          },
+          {
+            "lo": 0.8,
+            "hi": 0.9,
+            "count": 0
+          },
+          {
+            "lo": 0.9,
+            "hi": 1.0,
+            "count": 999,
+            "mean_confidence": 0.9915915915915916,
+            "hit_rate": 0.004004004004004004
+          }
+        ],
+        "mean_confidence": 0.9759846301633045,
+        "mean_abs_alt_err": 91.88089385206533,
+        "mean_abs_vz_err": 12.24317636887608,
+        "conf_vs_vz_err_spearman": 0.007900531905161665,
+        "hover_timeouts": 0,
+        "most_common_reply_share": 0.021133525456292025,
+        "most_common_reply": "{\"predict\": {\"alt_m\": 280.0, \"vz_mps\": -30.0, \"confidence\": 0.7}, \"throttle\": 0.8, \"tilt_deg\": -2.0}",
+        "distinct_reply_share": 0.9798270893371758,
+        "max_tilt_turn_share": 0.0,
+        "mean_abs_tilt": 1.060806916426513,
+        "mean_throttle": 0.7946205571565803,
+        "engine_off_share": 0.0067243035542747355,
+        "mean_max_alt": 1971.3106880000005,
+        "mean_impact_speed": 84.688
+      },
+      "C: A + multi turn GRPO": {
+        "run_dir": "runs/rl_modal/C/C_from_A/runs/rl_multiturn_from_A",
+        "n_episodes": 50,
+        "landed": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "crashed": {
+          "rate": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "count": 50
+        },
+        "tipped_over": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "flew_away": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "timeout": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "turns": 643,
+        "format_ok_rate": 1.0,
+        "hit_rate": {
+          "rate": 0.9782270606531882,
+          "ci95": [
+            0.9687463206436421,
+            0.9875592848445394
+          ]
+        },
+        "naive_hit_rate": {
+          "rate": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ]
+        },
+        "hit_minus_naive": {
+          "rate": -0.021772939346811793,
+          "ci95": [
+            -0.03125367935635793,
+            -0.012440715155460686
+          ]
+        },
+        "scored_turns": 643,
+        "ece_10_bins": 0.020018662519440233,
+        "reliability_bins": [
+          {
+            "lo": 0.0,
+            "hi": 0.1,
+            "count": 0
+          },
+          {
+            "lo": 0.1,
+            "hi": 0.2,
+            "count": 0
+          },
+          {
+            "lo": 0.2,
+            "hi": 0.30000000000000004,
+            "count": 0
+          },
+          {
+            "lo": 0.30000000000000004,
+            "hi": 0.4,
+            "count": 0
+          },
+          {
+            "lo": 0.4,
+            "hi": 0.5,
+            "count": 0
+          },
+          {
+            "lo": 0.5,
+            "hi": 0.6000000000000001,
+            "count": 3,
+            "mean_confidence": 0.5833333333333334,
+            "hit_rate": 0.6666666666666666
+          },
+          {
+            "lo": 0.6000000000000001,
+            "hi": 0.7000000000000001,
+            "count": 6,
+            "mean_confidence": 0.6833333333333332,
+            "hit_rate": 1.0
+          },
+          {
+            "lo": 0.7000000000000001,
+            "hi": 0.8,
+            "count": 4,
+            "mean_confidence": 0.75,
+            "hit_rate": 1.0
+          },
+          {
+            "lo": 0.8,
+            "hi": 0.9,
+            "count": 68,
+            "mean_confidence": 0.8486764705882353,
+            "hit_rate": 0.9852941176470589
+          },
+          {
+            "lo": 0.9,
+            "hi": 1.0,
+            "count": 562,
+            "mean_confidence": 0.9794163701067616,
+            "hit_rate": 0.9786476868327402
+          }
+        ],
+        "mean_confidence": 0.959552099533437,
+        "mean_abs_alt_err": 0.9841752721617418,
+        "mean_abs_vz_err": 0.22888071539657853,
+        "conf_vs_vz_err_spearman": -0.3940344287571293,
+        "hover_timeouts": 0,
+        "most_common_reply_share": 0.003110419906687403,
+        "most_common_reply": "{\"predict\": {\"alt_m\": 0.3, \"vz_mps\": -29.2, \"confidence\": 0.999}, \"throttle\": 0.35, \"tilt_deg\": 0.0}",
+        "distinct_reply_share": 0.9968895800933126,
+        "max_tilt_turn_share": 0.0,
+        "mean_abs_tilt": 0.021928460342146194,
+        "mean_throttle": 0.35000000000000003,
+        "engine_off_share": 0.0,
+        "mean_max_alt": 348.65272799999997,
+        "mean_impact_speed": 30.401072000000003
+      }
+    },
+    "medium": {
+      "scripted controller": {
+        "run_dir": "runs/rl_baseline_pd_tilt_50",
+        "n_episodes": 50,
+        "landed": {
+          "rate": 0.96,
+          "ci95": [
+            0.9,
+            1.0
+          ],
+          "count": 48
+        },
+        "crashed": {
+          "rate": 0.04,
+          "ci95": [
+            0.0,
+            0.1
+          ],
+          "count": 2
+        },
+        "tipped_over": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "flew_away": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "timeout": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "turns": 1105,
+        "format_ok_rate": 1.0,
+        "hit_rate": {
+          "rate": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ]
+        },
+        "naive_hit_rate": {
+          "rate": 0.45701357466063347,
+          "ci95": [
+            0.43028624192059095,
+            0.4827326192041696
+          ]
+        },
+        "hit_minus_naive": {
+          "rate": 0.5429864253393666,
+          "ci95": [
+            0.5172673807958303,
+            0.569713758079409
+          ]
+        },
+        "scored_turns": 1105,
+        "ece_10_bins": 0.09999999999999987,
+        "reliability_bins": [
+          {
+            "lo": 0.0,
+            "hi": 0.1,
+            "count": 0
+          },
+          {
+            "lo": 0.1,
+            "hi": 0.2,
+            "count": 0
+          },
+          {
+            "lo": 0.2,
+            "hi": 0.30000000000000004,
+            "count": 0
+          },
+          {
+            "lo": 0.30000000000000004,
+            "hi": 0.4,
+            "count": 0
+          },
+          {
+            "lo": 0.4,
+            "hi": 0.5,
+            "count": 0
+          },
+          {
+            "lo": 0.5,
+            "hi": 0.6000000000000001,
+            "count": 0
+          },
+          {
+            "lo": 0.6000000000000001,
+            "hi": 0.7000000000000001,
+            "count": 0
+          },
+          {
+            "lo": 0.7000000000000001,
+            "hi": 0.8,
+            "count": 0
+          },
+          {
+            "lo": 0.8,
+            "hi": 0.9,
+            "count": 0
+          },
+          {
+            "lo": 0.9,
+            "hi": 1.0,
+            "count": 1105,
+            "mean_confidence": 0.9000000000000001,
+            "hit_rate": 1.0
+          }
+        ],
+        "mean_confidence": 0.9000000000000001,
+        "mean_abs_alt_err": 0.0,
+        "mean_abs_vz_err": 0.0,
+        "conf_vs_vz_err_spearman": null,
+        "hover_timeouts": 0,
+        "most_common_reply_share": 1.0,
+        "most_common_reply": "",
+        "distinct_reply_share": 0.0009049773755656109,
+        "max_tilt_turn_share": 0.0,
+        "mean_abs_tilt": 6.353032164299991,
+        "mean_throttle": 0.39994410320970736,
+        "engine_off_share": 0.08054298642533937,
+        "mean_max_alt": 497.305464,
+        "mean_impact_speed": 1.097906
+      },
+      "random actions": {
+        "run_dir": "runs/rl_baseline_random_50",
+        "n_episodes": 50,
+        "landed": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "crashed": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "tipped_over": {
+          "rate": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "count": 50
+        },
+        "flew_away": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "timeout": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "turns": 212,
+        "format_ok_rate": 1.0,
+        "hit_rate": {
+          "rate": 0.05660377358490566,
+          "ci95": [
+            0.030169176409649254,
+            0.0879235880398671
+          ]
+        },
+        "naive_hit_rate": {
+          "rate": 0.24528301886792453,
+          "ci95": [
+            0.19312928243355168,
+            0.2968767057860262
+          ]
+        },
+        "hit_minus_naive": {
+          "rate": -0.18867924528301888,
+          "ci95": [
+            -0.24022565922920894,
+            -0.13674242424242425
+          ]
+        },
+        "scored_turns": 212,
+        "ece_10_bins": 0.44339622641509435,
+        "reliability_bins": [
+          {
+            "lo": 0.0,
+            "hi": 0.1,
+            "count": 0
+          },
+          {
+            "lo": 0.1,
+            "hi": 0.2,
+            "count": 0
+          },
+          {
+            "lo": 0.2,
+            "hi": 0.30000000000000004,
+            "count": 0
+          },
+          {
+            "lo": 0.30000000000000004,
+            "hi": 0.4,
+            "count": 0
+          },
+          {
+            "lo": 0.4,
+            "hi": 0.5,
+            "count": 0
+          },
+          {
+            "lo": 0.5,
+            "hi": 0.6000000000000001,
+            "count": 212,
+            "mean_confidence": 0.5,
+            "hit_rate": 0.05660377358490566
+          },
+          {
+            "lo": 0.6000000000000001,
+            "hi": 0.7000000000000001,
+            "count": 0
+          },
+          {
+            "lo": 0.7000000000000001,
+            "hi": 0.8,
+            "count": 0
+          },
+          {
+            "lo": 0.8,
+            "hi": 0.9,
+            "count": 0
+          },
+          {
+            "lo": 0.9,
+            "hi": 1.0,
+            "count": 0
+          }
+        ],
+        "mean_confidence": 0.5,
+        "mean_abs_alt_err": 27.361521698113208,
+        "mean_abs_vz_err": 4.769060377358491,
+        "conf_vs_vz_err_spearman": null,
+        "hover_timeouts": 0,
+        "most_common_reply_share": 1.0,
+        "most_common_reply": "",
+        "distinct_reply_share": 0.0047169811320754715,
+        "mean_throttle": 0.5384664817892079,
+        "engine_off_share": 0.0,
+        "mean_max_alt": 497.305464,
+        "mean_impact_speed": null
+      },
+      "Qwen3-1.7B untrained": {
+        "run_dir": "runs/rl_modal/B/runs/rl_base_qwen3_1.7b",
+        "n_episodes": 50,
+        "landed": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "crashed": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "tipped_over": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "flew_away": {
+          "rate": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "count": 50
+        },
+        "timeout": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "turns": 994,
+        "format_ok_rate": 1.0,
+        "hit_rate": {
+          "rate": 0.0030181086519114686,
+          "ci95": [
+            0.0,
+            0.006048539679697926
+          ]
+        },
+        "naive_hit_rate": {
+          "rate": 0.009054325955734407,
+          "ci95": [
+            0.0040609137055837565,
+            0.015015391142645652
+          ]
+        },
+        "hit_minus_naive": {
+          "rate": -0.006036217303822938,
+          "ci95": [
+            -0.011044454198704364,
+            -0.002014098690835851
+          ]
+        },
+        "scored_turns": 994,
+        "ece_10_bins": 0.11720724346076458,
+        "reliability_bins": [
+          {
+            "lo": 0.0,
+            "hi": 0.1,
+            "count": 626,
+            "mean_confidence": 0.0004728434504792333,
+            "hit_rate": 0.001597444089456869
+          },
+          {
+            "lo": 0.1,
+            "hi": 0.2,
+            "count": 157,
+            "mean_confidence": 0.09999999999999998,
+            "hit_rate": 0.012738853503184714
+          },
+          {
+            "lo": 0.2,
+            "hi": 0.30000000000000004,
+            "count": 111,
+            "mean_confidence": 0.24504504504504504,
+            "hit_rate": 0.0
+          },
+          {
+            "lo": 0.30000000000000004,
+            "hi": 0.4,
+            "count": 0
+          },
+          {
+            "lo": 0.4,
+            "hi": 0.5,
+            "count": 0
+          },
+          {
+            "lo": 0.5,
+            "hi": 0.6000000000000001,
+            "count": 50,
+            "mean_confidence": 0.5,
+            "hit_rate": 0.0
+          },
+          {
+            "lo": 0.6000000000000001,
+            "hi": 0.7000000000000001,
+            "count": 0
+          },
+          {
+            "lo": 0.7000000000000001,
+            "hi": 0.8,
+            "count": 0
+          },
+          {
+            "lo": 0.8,
+            "hi": 0.9,
+            "count": 0
+          },
+          {
+            "lo": 0.9,
+            "hi": 1.0,
+            "count": 50,
+            "mean_confidence": 0.998,
+            "hit_rate": 0.0
+          }
+        ],
+        "mean_confidence": 0.11880885311871228,
+        "mean_abs_alt_err": 81.70857937625755,
+        "mean_abs_vz_err": 11.51726981891348,
+        "conf_vs_vz_err_spearman": 0.476277910674052,
+        "hover_timeouts": 0,
+        "most_common_reply_share": 0.001006036217303823,
+        "most_common_reply": "{\"predict\": {\"alt_m\": 467.8, \"vz_mps\": -38.1, \"confidence\": 1.0}, \"throttle\": 0.8, \"tilt_deg\": -2.0}",
+        "distinct_reply_share": 1.0,
+        "max_tilt_turn_share": 0.0,
+        "mean_abs_tilt": 2.0,
+        "mean_throttle": 0.8,
+        "engine_off_share": 0.0,
+        "mean_max_alt": 2004.4246620000004,
+        "mean_impact_speed": null
+      },
+      "A: GRPO all rewards": {
+        "run_dir": "runs/rl_modal/A/runs/rl_single_A_all_rewards",
+        "n_episodes": 50,
+        "landed": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "crashed": {
+          "rate": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "count": 50
+        },
+        "tipped_over": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "flew_away": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "timeout": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "turns": 693,
+        "format_ok_rate": 1.0,
+        "hit_rate": {
+          "rate": 0.9841269841269841,
+          "ci95": [
+            0.9691165100060642,
+            0.9955168559450208
+          ]
+        },
+        "naive_hit_rate": {
+          "rate": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ]
+        },
+        "hit_minus_naive": {
+          "rate": -0.015873015873015928,
+          "ci95": [
+            -0.03088348999393572,
+            -0.004483144054979183
+          ]
+        },
+        "scored_turns": 693,
+        "ece_10_bins": 0.001981515151515234,
+        "reliability_bins": [
+          {
+            "lo": 0.0,
+            "hi": 0.1,
+            "count": 0
+          },
+          {
+            "lo": 0.1,
+            "hi": 0.2,
+            "count": 0
+          },
+          {
+            "lo": 0.2,
+            "hi": 0.30000000000000004,
+            "count": 0
+          },
+          {
+            "lo": 0.30000000000000004,
+            "hi": 0.4,
+            "count": 0
+          },
+          {
+            "lo": 0.4,
+            "hi": 0.5,
+            "count": 0
+          },
+          {
+            "lo": 0.5,
+            "hi": 0.6000000000000001,
+            "count": 0
+          },
+          {
+            "lo": 0.6000000000000001,
+            "hi": 0.7000000000000001,
+            "count": 0
+          },
+          {
+            "lo": 0.7000000000000001,
+            "hi": 0.8,
+            "count": 0
+          },
+          {
+            "lo": 0.8,
+            "hi": 0.9,
+            "count": 0
+          },
+          {
+            "lo": 0.9,
+            "hi": 1.0,
+            "count": 693,
+            "mean_confidence": 0.9861084992784993,
+            "hit_rate": 0.9841269841269841
+          }
+        ],
+        "mean_confidence": 0.9861084992784993,
+        "mean_abs_alt_err": 0.5712323232323233,
+        "mean_abs_vz_err": 0.3115715728715729,
+        "conf_vs_vz_err_spearman": -0.023818646080477467,
+        "hover_timeouts": 0,
+        "most_common_reply_share": 0.001443001443001443,
+        "most_common_reply": "{\"predict\": {\"alt_m\": 429.7, \"vz_mps\": -38.1, \"confidence\": 0.9}, \"throttle\": 0.35, \"tilt_deg\": 0.0}",
+        "distinct_reply_share": 1.0,
+        "max_tilt_turn_share": 0.0,
+        "mean_abs_tilt": 0.05286645021645022,
+        "mean_throttle": 0.3363636363636364,
+        "engine_off_share": 0.0,
+        "mean_max_alt": 497.305464,
+        "mean_impact_speed": 37.445894
+      },
+      "B: GRPO no prediction reward": {
+        "run_dir": "runs/rl_modal/B/runs/rl_single_B_no_prediction",
+        "n_episodes": 50,
+        "landed": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "crashed": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "tipped_over": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "flew_away": {
+          "rate": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "count": 50
+        },
+        "timeout": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "turns": 997,
+        "format_ok_rate": 1.0,
+        "hit_rate": {
+          "rate": 0.0020060180541624875,
+          "ci95": [
+            0.0,
+            0.004995004995004995
+          ]
+        },
+        "naive_hit_rate": {
+          "rate": 0.010030090270812437,
+          "ci95": [
+            0.0050200803212851405,
+            0.015952143569292122
+          ]
+        },
+        "hit_minus_naive": {
+          "rate": -0.00802407221664995,
+          "ci95": [
+            -0.013917541609763155,
+            -0.0030332904372338144
+          ]
+        },
+        "scored_turns": 997,
+        "ece_10_bins": 0.9059177532597793,
+        "reliability_bins": [
+          {
+            "lo": 0.0,
+            "hi": 0.1,
+            "count": 0
+          },
+          {
+            "lo": 0.1,
+            "hi": 0.2,
+            "count": 0
+          },
+          {
+            "lo": 0.2,
+            "hi": 0.30000000000000004,
+            "count": 0
+          },
+          {
+            "lo": 0.30000000000000004,
+            "hi": 0.4,
+            "count": 0
+          },
+          {
+            "lo": 0.4,
+            "hi": 0.5,
+            "count": 0
+          },
+          {
+            "lo": 0.5,
+            "hi": 0.6000000000000001,
+            "count": 149,
+            "mean_confidence": 0.5006711409395973,
+            "hit_rate": 0.006711409395973154
+          },
+          {
+            "lo": 0.6000000000000001,
+            "hi": 0.7000000000000001,
+            "count": 58,
+            "mean_confidence": 0.7000000000000002,
+            "hit_rate": 0.0
+          },
+          {
+            "lo": 0.7000000000000001,
+            "hi": 0.8,
+            "count": 0
+          },
+          {
+            "lo": 0.8,
+            "hi": 0.9,
+            "count": 0
+          },
+          {
+            "lo": 0.9,
+            "hi": 1.0,
+            "count": 790,
+            "mean_confidence": 1.0,
+            "hit_rate": 0.0012658227848101266
+          }
+        ],
+        "mean_confidence": 0.9079237713139419,
+        "mean_abs_alt_err": 81.48369207622868,
+        "mean_abs_vz_err": 11.475553961885657,
+        "conf_vs_vz_err_spearman": -0.007136386100135888,
+        "hover_timeouts": 0,
+        "most_common_reply_share": 0.0010030090270812437,
+        "most_common_reply": "{\"predict\": {\"alt_m\": 467.8, \"vz_mps\": -38.1, \"confidence\": 1.0}, \"throttle\": 0.8, \"tilt_deg\": -0.0}",
+        "distinct_reply_share": 1.0,
+        "max_tilt_turn_share": 0.0,
+        "mean_abs_tilt": 2.7527582748244734,
+        "mean_throttle": 0.8000000000000002,
+        "engine_off_share": 0.0,
+        "mean_max_alt": 2004.6425659999995,
+        "mean_impact_speed": null
+      },
+      "C: A + multi turn GRPO": {
+        "run_dir": "runs/rl_modal/C/C_from_A/runs/rl_multiturn_from_A",
+        "n_episodes": 50,
+        "landed": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "crashed": {
+          "rate": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ],
+          "count": 50
+        },
+        "tipped_over": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "flew_away": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "timeout": {
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.0
+          ],
+          "count": 0
+        },
+        "turns": 735,
+        "format_ok_rate": 0.998639455782313,
+        "hit_rate": {
+          "rate": 0.952316076294278,
+          "ci95": [
+            0.9215918736150777,
+            0.9735385245679351
+          ]
+        },
+        "naive_hit_rate": {
+          "rate": 1.0,
+          "ci95": [
+            1.0,
+            1.0
+          ]
+        },
+        "hit_minus_naive": {
+          "rate": -0.04768392370572205,
+          "ci95": [
+            -0.07840812638492235,
+            -0.02646147543206485
+          ]
+        },
+        "scored_turns": 734,
+        "ece_10_bins": 0.044429209809264375,
+        "reliability_bins": [
+          {
+            "lo": 0.0,
+            "hi": 0.1,
+            "count": 0
+          },
+          {
+            "lo": 0.1,
+            "hi": 0.2,
+            "count": 0
+          },
+          {
+            "lo": 0.2,
+            "hi": 0.30000000000000004,
+            "count": 0
+          },
+          {
+            "lo": 0.30000000000000004,
+            "hi": 0.4,
+            "count": 0
+          },
+          {
+            "lo": 0.4,
+            "hi": 0.5,
+            "count": 0
+          },
+          {
+            "lo": 0.5,
+            "hi": 0.6000000000000001,
+            "count": 0
+          },
+          {
+            "lo": 0.6000000000000001,
+            "hi": 0.7000000000000001,
+            "count": 0
+          },
+          {
+            "lo": 0.7000000000000001,
+            "hi": 0.8,
+            "count": 0
+          },
+          {
+            "lo": 0.8,
+            "hi": 0.9,
+            "count": 43,
+            "mean_confidence": 0.8420930232558138,
+            "hit_rate": 1.0
+          },
+          {
+            "lo": 0.9,
+            "hi": 1.0,
+            "count": 691,
+            "mean_confidence": 0.9867164109985529,
+            "hit_rate": 0.9493487698986975
+          }
+        ],
+        "mean_confidence": 0.9782439237057222,
+        "mean_abs_alt_err": 1.1609381471389648,
+        "mean_abs_vz_err": 0.24906648501362397,
+        "conf_vs_vz_err_spearman": -0.2016074905972664,
+        "hover_timeouts": 0,
+        "most_common_reply_share": 0.0027210884353741495,
+        "most_common_reply": "{\"predict\": {\"alt_m\": 178.6, \"vz_mps\": -29.8, \"confidence\": 0.9999}, \"throttle\": 0.35, \"tilt_deg\": 0.0}",
+        "distinct_reply_share": 0.9972789115646259,
+        "max_tilt_turn_share": 0.0,
+        "mean_abs_tilt": 0.03777111716621254,
+        "mean_throttle": 0.34952380952380957,
+        "engine_off_share": 0.0013605442176870747,
+        "mean_max_alt": 497.305464,
+        "mean_impact_speed": 32.68778400000001
+      }
+    }
+  }
+}
