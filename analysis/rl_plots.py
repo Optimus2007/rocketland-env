@@ -68,8 +68,8 @@ def reward_curves(metrics: dict[str, Path], out: Path) -> None:
     panels = [
         ("action", "action reward (1 s, then the scripted pilot)"),
         ("format", "format reward (reply parses)"),
-        ("prediction", "prediction accuracy (logged for both)"),
-        ("calibration", "calibration, Brier (logged for both)"),
+        ("prediction", "prediction accuracy (logged for every run)"),
+        ("calibration", "calibration, Brier (logged for every run)"),
     ]
     fig, axes = plt.subplots(2, 2, figsize=(11, 7), sharex=True)
     for ax, (key, title) in zip(axes.flat, panels, strict=True):

@@ -79,6 +79,33 @@
     "most_common_throttle_share": 1.0,
     "distinct_throttles": 1
   },
+  "D: skill reward": {
+    "episodes": 100,
+    "outcomes": {
+      "flew_away": 99,
+      "crashed": 1
+    },
+    "turns_with_prediction": 1991,
+    "prediction_is_constant_speed_share_tol_0.15": 0.0,
+    "prediction_is_constant_speed_share_tol_0.5": 0.0,
+    "median_abs_vz_change_per_turn": 12.942499999999999,
+    "most_common_throttle": 0.9,
+    "most_common_throttle_share": 0.8764439979909593,
+    "distinct_throttles": 9
+  },
+  "E: all rewards, batch scaling": {
+    "episodes": 100,
+    "outcomes": {
+      "crashed": 100
+    },
+    "turns_with_prediction": 1023,
+    "prediction_is_constant_speed_share_tol_0.15": 0.0,
+    "prediction_is_constant_speed_share_tol_0.5": 0.0,
+    "median_abs_vz_change_per_turn": 2.3840000000000003,
+    "most_common_throttle": 0.25,
+    "most_common_throttle_share": 0.8465298142717498,
+    "distinct_throttles": 15
+  },
   "action_reward_by_throttle": {
     "step 0 (both runs)": {
       "anything else": {
@@ -116,6 +143,26 @@
       "throttle 0.8": {
         "states": 8,
         "mean_action_reward": 1.0708773055020786
+      }
+    },
+    "D at step 167": {
+      "anything else": {
+        "states": 126,
+        "mean_action_reward": 0.9738063928712922
+      },
+      "throttle 0.8": {
+        "states": 2,
+        "mean_action_reward": 1.0639341637125272
+      }
+    },
+    "E at step 173": {
+      "throttle 0.33 to 0.38": {
+        "states": 77,
+        "mean_action_reward": 0.9548383610501427
+      },
+      "anything else": {
+        "states": 51,
+        "mean_action_reward": 1.038335810088214
       }
     }
   }
