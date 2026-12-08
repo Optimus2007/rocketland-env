@@ -148,6 +148,50 @@ def job(run: str, plan_override: str = "") -> None:
     print("all done", json.dumps(timings), flush=True)
 
 
+@app.function(
+    image=image,
+    gpu="L4",
+    timeout=24 * 3600,
+    volumes={"/out": vol, "/hf": hf_cache},
+)
+def multiturn(init_run: str, steps: int = 30) -> None:
+    """Stage 3: the repo's multi turn GRPO (train/grpo.py) on the short tier, starting from a
+    Stage 1 adapter, then full flights on easy and medium."""
+    t_start = time.time()
+    out = f"/out/C_from_{init_run}"
+    os.makedirs(out, exist_ok=True)
+    init = f"/out/{init_run}/train/adapter_final"
+    if not os.path.exists(f"{out}/grpo/adapter_final"):
+        shutil.rmtree(f"{out}/grpo", ignore_errors=True)
+        sh(
+            f"python -m train.grpo --model {MODEL} --tier short --steps {steps} "
+            "--seeds-per-step 4 --group-size 8 --turns-per-episode 4 --eval-every 1000 "
+            f"--eval-episodes 20 --lr 1e-5 --max-new-tokens 256 --init-adapter {init} "
+            f"--dtype bfloat16 --out {out}/grpo",
+            t_start,
+            check=False,
+        )
+        vol.commit()
+    name = f"rl_multiturn_from_{init_run}"
+    if os.path.isdir(f"{out}/grpo/adapter_final") and not os.path.exists(
+        f"{out}/results/{name}.json"
+    ):
+        sh(
+            f"python -m train.eval_local --model {MODEL} --adapter {out}/grpo/adapter_final "
+            f"--label 'Qwen3-1.7B + single step GRPO ({init_run}) + multi turn GRPO' "
+            f"--run-name {name} --tiers easy medium --n 50 --max-tokens 256 --out-root {out} "
+            "--dtype bfloat16",
+            t_start,
+            check=False,
+        )
+    shutil.rmtree(f"{out}/grpo/adapters", ignore_errors=True)
+    vol.commit()
+    print("all done", (time.time() - t_start) / 3600, "h", flush=True)
+
+
 @app.local_entrypoint()
-def main(run: str = "smoke", plan_override: str = "") -> None:
-    job.remote(run, plan_override)
+def main(run: str = "smoke", plan_override: str = "", stage3_from: str = "") -> None:
+    if stage3_from:
+        multiturn.remote(stage3_from)
+    else:
+        job.remote(run, plan_override)
