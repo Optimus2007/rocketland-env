@@ -31,3 +31,6 @@ results/x_posts/
 
 # vf-eval writes run logs here
 outputs/
+
+# X post drafts, kept local
+drafts/

@@ -22,6 +22,7 @@ import json
 import shutil
 import statistics
 from collections import Counter
+from itertools import pairwise
 from pathlib import Path
 
 from analysis.rl_report import classify
@@ -66,7 +67,7 @@ def pilot_stats(run_dir: Path) -> tuple[dict, dict[str, Path]]:
         name = outcome_name(f)
         outcomes[name] += 1
         first.setdefault(name, f)
-        for a, b in zip(turns, turns[1:], strict=False):
+        for a, b in pairwise(turns):
             dvz.append(abs(b["vz"] - a["vz"]))
         for t in turns:
             pred = t.get("prediction")
@@ -115,7 +116,8 @@ def flight_table(path: Path, shown_as: str, max_rows: int = 8) -> str:
             else ""
         ),
         "",
-        "| t (s) | alt (m) | vz (m/s) | throttle | tilt (deg) | predicted alt | predicted vz | conf | hit |",
+        "| t (s) | alt (m) | vz (m/s) | throttle | tilt (deg) "
+        "| predicted alt | predicted vz | conf | hit |",
         "|---|---|---|---|---|---|---|---|---|",
     ]
     shown = set()
@@ -126,9 +128,11 @@ def flight_table(path: Path, shown_as: str, max_rows: int = 8) -> str:
         alt, vz = t["alt"], t["vz"]
         p = t.get("prediction") or {}
         a = t["action"]
+        tilt = a.get("target_tilt_deg")
+        if tilt is None:
+            tilt = a.get("requested_gimbal_deg", 0.0)
         lines.append(
-            f"| {t['t']:.0f} | {alt:.1f} | {vz:.1f} | {a['requested_throttle']:.2f} | "
-            f"{a.get('target_tilt_deg') if a.get('target_tilt_deg') is not None else a.get('requested_gimbal_deg', 0.0):.1f} | "
+            f"| {t['t']:.0f} | {alt:.1f} | {vz:.1f} | {a['requested_throttle']:.2f} | {tilt:.1f} | "
             f"{fmt(p.get('alt_m'))} | {fmt(p.get('vz_mps'))} | {fmt(p.get('confidence'), 2)} | "
             f"{'yes' if t.get('hit') else 'no'} |"
         )
@@ -149,7 +153,9 @@ def action_by_throttle(path: Path) -> dict:
         else:
             k = "anything else"
         groups.setdefault(k, []).append(r["action"])
-    return {k: {"states": len(v), "mean_action_reward": statistics.mean(v)} for k, v in groups.items()}
+    return {
+        k: {"states": len(v), "mean_action_reward": statistics.mean(v)} for k, v in groups.items()
+    }
 
 
 def main() -> None:

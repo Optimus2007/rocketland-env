@@ -66,6 +66,19 @@
     "most_common_throttle_share": 0.9965652600588812,
     "distinct_throttles": 2
   },
+  "C: A + multi turn GRPO": {
+    "episodes": 100,
+    "outcomes": {
+      "crashed": 100
+    },
+    "turns_with_prediction": 1377,
+    "prediction_is_constant_speed_share_tol_0.15": 0.11764705882352941,
+    "prediction_is_constant_speed_share_tol_0.5": 0.6289034132171387,
+    "median_abs_vz_change_per_turn": 0.4147000000000016,
+    "most_common_throttle": 0.35,
+    "most_common_throttle_share": 1.0,
+    "distinct_throttles": 1
+  },
   "action_reward_by_throttle": {
     "step 0 (both runs)": {
       "anything else": {

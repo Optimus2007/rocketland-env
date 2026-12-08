@@ -182,6 +182,40 @@
 | 19 | 1701.9 | 167.9 | 0.80 | 0.0 | 1701.9 | 167.9 | 0.50 | no |
 | 20 | 1875.1 | 178.0 | 0.80 | 0.0 | 1875.1 | 178.0 | 0.50 | no |
 
+## C: A + multi turn GRPO
+
+```
+{
+  "episodes": 100,
+  "outcomes": {
+    "crashed": 100
+  },
+  "turns_with_prediction": 1377,
+  "prediction_is_constant_speed_share_tol_0.15": 0.11764705882352941,
+  "prediction_is_constant_speed_share_tol_0.5": 0.6289034132171387,
+  "median_abs_vz_change_per_turn": 0.4147000000000016,
+  "most_common_throttle": 0.35,
+  "most_common_throttle_share": 1.0,
+  "distinct_throttles": 1
+}
+```
+
+### crashed
+
+`results/rl/example_flights/c__a___multi_turn_grpo__crashed__easy_100000.jsonl` (easy seed 100000), 12 turns, ended: crashed, impact 30.4 m/s
+
+| t (s) | alt (m) | vz (m/s) | throttle | tilt (deg) | predicted alt | predicted vz | conf | hit |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 333.9 | -25.4 | 0.35 | 0.0 | 308.5 | -25.4 | 0.90 | yes |
+| 1 | 308.2 | -26.0 | 0.35 | 0.5 | 282.3 | -26.5 | 0.85 | yes |
+| 2 | 281.8 | -26.6 | 0.35 | 0.0 | 255.3 | -26.8 | 0.95 | yes |
+| 3 | 254.9 | -27.2 | 0.35 | 0.0 | 227.6 | -27.5 | 0.98 | yes |
+| 4 | 227.4 | -27.7 | 0.35 | 0.0 | 199.7 | -28.1 | 0.99 | yes |
+| 5 | 199.5 | -28.2 | 0.35 | 0.0 | 171.3 | -28.7 | 0.99 | yes |
+| ... | | | | | | | | |
+| 10 | 53.6 | -30.0 | 0.35 | 0.0 | 23.8 | -30.3 | 1.00 | yes |
+| 11 | 23.5 | -30.2 | 0.35 | 0.0 | 4.5 | -30.4 | 1.00 | yes |
+
 ## Single step action reward on the held out states, by throttle
 
 **step 0 (both runs)** (`runs/rl_modal/A/eval_replies/step_0000.jsonl`)

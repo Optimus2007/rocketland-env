@@ -82,7 +82,8 @@ def sh(cmd: str, t_start: float, check: bool = True) -> int:
     print("$", cmd, flush=True)
     r = subprocess.run(cmd, shell=True, cwd="/root")
     print(
-        f"[exit {r.returncode}, {time.time() - t0:.0f}s, total {(time.time() - t_start) / 3600:.2f}h]",
+        f"[exit {r.returncode}, {time.time() - t0:.0f}s, "
+        f"total {(time.time() - t_start) / 3600:.2f}h]",
         flush=True,
     )
     if check and r.returncode:

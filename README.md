@@ -51,6 +51,29 @@ What happened, step by step:
 
 So with this budget (about 1.6 hours of fine tuning and 5.5 hours of GRPO on free GPUs), flying and predicting behaved like separate skills: training improved one and not the other. The training metrics for both runs are in `results/m3_training/`, and you can watch the flights in the [viewer](https://optimus2007.github.io/rocketland-env/).
 
+## Results after RL
+
+A second attempt (8 Dec 2026), this time with single decisions instead of whole flights. The model gets one saved state, replies once, and is scored on its format, on how close its prediction is to where the sim really puts the rocket one second later, on its confidence, and on its action (fly it for one second, then the scripted controller finishes the flight). Two runs with the same budget, 4.5 hours each on one L4: **A** with all rewards and **B** without the prediction reward, plus a short multi turn GRPO run on top of A (**C**). Then each flew 50 easy and 50 medium flights on their own. Full numbers, CIs and commands are in [RESULTS.md](RESULTS.md).
+
+| pilot (100 flights, easy + medium) | landed | crashed | flew away | tipped over | prediction hits | same, for the constant speed guess |
+|---|---|---|---|---|---|---|
+| scripted controller | 98 | 2 | 0 | 0 | 100% (asks the sim) | 28.7% easy, 45.7% medium |
+| random actions | 0 | 0 | 0 | 100 | 9.4% easy, 5.6% medium | 25.2% easy, 24.5% medium |
+| Qwen3-1.7B untrained | 0 | 0 | 100 | 0 | 0.4% easy, 0.3% medium | 0.7% easy, 0.9% medium |
+| A: GRPO, all rewards | 0 | 100 | 0 | 0 | 92.2% easy, 98.4% medium | 100.0% on both |
+| B: GRPO, no prediction reward | 0 | 1 | 99 | 0 | 0.3% easy, 0.2% medium | 0.9% easy, 1.0% medium |
+| C: A, then 30 steps of multi turn GRPO | 0 | 100 | 0 | 0 | 97.8% easy, 95.2% medium | 100.0% on both |
+
+![untrained vs trained on the same start](results/rl/untrained_vs_trained.gif)
+
+* **A became a near perfect one second forecaster by not flying.** Its hits on held out states went from 29.3% to 98.4%. On full flights it holds a throttle of about 0.33 with no tilt, which keeps its speed almost constant (a median change of 0.43 m/s per second, against 3.06 for the scripted controller), and then predicts that nothing changes. 74.8% of its predictions are the constant speed guess. It hit the ground in all 100 flights. That's reward hacking of the prediction reward: making the future easy beats predicting it.
+* **B stayed close to the untrained model.** Both copy the example reply in the prompt (throttle 0.8, tilt -2) and fly away. The one second action reward actually liked that reply: throttle 0.8 for one second, then the scripted controller, scored 1.073 on held out states against 0.942 for everything else. A good opening move isn't a policy you can repeat every turn.
+* **The action reward barely moved in either run** (0.949 to 0.981 for A, 0.968 for B) because the scripted controller rescues almost any first second.
+
+* **Multi turn GRPO on top of A didn't rescue it.** All 960 training flights crashed, so there was never a landing to reinforce. The result (C) still crashed all 100 flights, a little softer than A (30.40 m/s against 34.59 on easy), and now uses throttle 0.35 on every turn.
+
+Charts: [reward curves](results/rl/reward_curves.png), [how each flight ended](results/rl/landing_rates.png), [calibration](results/rl/calibration.png). Every failure mode with an example flight: [results/rl/failure_examples.md](results/rl/failure_examples.md).
+
 ## Try it
 
 You need [uv](https://docs.astral.sh/uv/).
