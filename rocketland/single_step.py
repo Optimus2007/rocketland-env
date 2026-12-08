@@ -188,14 +188,21 @@ class SingleStepReward:
     vz_err: float | None
     throttle: float
     tilt: float | None
+    # skill versions, measured against the constant speed guess (alt + vz, same vz) for the
+    # same second. Predicting "nothing changes" scores 0 here, however predictable the
+    # rocket was made to be.
+    prediction_skill: float = 0.0  # in [-1, 1], mean of the alt and vz skill
+    skill_hit: bool = False  # within tolerance and closer than the guess on alt and vz
+    calibration_skill: float = 0.0  # 1 - (confidence - skill_hit)^2
+    naive_alt_err: float | None = None
+    naive_vz_err: float | None = None
 
-    def total(self, w_format: float, w_pred: float, w_cal: float, w_action: float) -> float:
-        return (
-            w_format * self.format
-            + w_pred * self.prediction
-            + w_cal * self.calibration
-            + w_action * self.action
-        )
+    def total(
+        self, w_format: float, w_pred: float, w_cal: float, w_action: float, skill: bool = False
+    ) -> float:
+        pred = self.prediction_skill if skill else self.prediction
+        cal = self.calibration_skill if skill else self.calibration
+        return w_format * self.format + w_pred * pred + w_cal * cal + w_action * self.action
 
 
 def action_score(stepper: EpisodeStepper, reward_cfg: RewardConfig | None = None) -> float:
@@ -213,23 +220,57 @@ def action_score(stepper: EpisodeStepper, reward_cfg: RewardConfig | None = None
     return 0.0
 
 
+SKILL_EPS_ALT = 0.5  # m, so a guess that is already right to the decimetre can't divide by ~0
+SKILL_EPS_VZ = 0.1  # m/s
+
+
+def skill(model_err: float, naive_err: float, eps: float) -> float:
+    """How much closer than the constant speed guess, as a share of the guess's error."""
+    v = (abs(naive_err) - abs(model_err)) / (abs(naive_err) + eps)
+    return max(-1.0, min(1.0, v))
+
+
 def score_reply(
-    sample: StateSample, reply: str, cfg: SimConfig | None = None, takeover: bool = True
+    sample: StateSample,
+    reply: str,
+    cfg: SimConfig | None = None,
+    takeover: bool = True,
+    hold_s: int = 1,
 ) -> SingleStepReward:
+    """Score one reply. The prediction is always checked against the state 1 s later. The
+    action is held for ``hold_s`` seconds, then the scripted controller flies the rest."""
     cfg = cfg or SimConfig()
     stepper, iface = replay(sample.tier, sample.seed, sample.prefix, cfg)
     inp = stepper.policy_input()
+    s0 = inp.state
     obs = iface.observation(inp)
     out = iface.to_output(reply, obs)
     rec = stepper.apply(out)
+    s1 = stepper.state
+    naive_alt_err = (s0.z + s0.vz * cfg.decision_interval) - s1.z
+    naive_vz_err = s0.vz - s1.vz
     rc = RewardConfig()
-    pred_score, cal_score = 0.0, 0.0
+    pred_score, cal_score, pred_skill, cal_skill, skill_hit = 0.0, 0.0, 0.0, 0.0, False
     if out.format_ok and rec.alt_err is not None and rec.vz_err is not None:
         pred_score = math.exp(-abs(rec.alt_err) / rc.pred_alt_scale) * math.exp(
             -abs(rec.vz_err) / rc.pred_vz_scale
         )
         assert out.prediction is not None
         cal_score = 1.0 - (out.prediction.confidence - (1.0 if rec.hit else 0.0)) ** 2
+        pred_skill = 0.5 * (
+            skill(rec.alt_err, naive_alt_err, SKILL_EPS_ALT)
+            + skill(rec.vz_err, naive_vz_err, SKILL_EPS_VZ)
+        )
+        skill_hit = bool(
+            rec.hit
+            and abs(rec.alt_err) < abs(naive_alt_err)
+            and abs(rec.vz_err) < abs(naive_vz_err)
+        )
+        cal_skill = 1.0 - (out.prediction.confidence - (1.0 if skill_hit else 0.0)) ** 2
+    for _ in range(hold_s - 1):
+        if stepper.done:
+            break
+        stepper.apply(out)
     if takeover:
         pd = PDController(tilt_mode=True)
         while not stepper.done:
@@ -246,6 +287,11 @@ def score_reply(
         vz_err=rec.vz_err,
         throttle=rec.applied_throttle,
         tilt=out.target_tilt_deg,
+        prediction_skill=pred_skill,
+        skill_hit=skill_hit,
+        calibration_skill=cal_skill,
+        naive_alt_err=naive_alt_err,
+        naive_vz_err=naive_vz_err,
     )
 
 

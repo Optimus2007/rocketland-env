@@ -74,6 +74,46 @@ PLANS = {
             ("rl_base_qwen3_1.7b", "Qwen3-1.7B, no training", False, "easy medium", 50),
         ],
     },
+    # Follow ups after A gamed the prediction reward (8 Dec 2026), 3 h of training each.
+    # D: prediction and calibration paid only as skill over the constant speed guess.
+    "D": {
+        "train": "--steps 400 --time-budget-s 10800",
+        "rewards": "skill",
+        "n_states": 3000,
+        "evals": [
+            ("rl_single_D_skill", "Qwen3-1.7B + GRPO, skill reward", True, "easy medium", 50)
+        ],
+    },
+    # E: A's rewards, advantages scaled by one std per step instead of per group.
+    "E": {
+        "train": "--steps 400 --time-budget-s 10800 --adv-norm batch",
+        "rewards": "all",
+        "n_states": 3000,
+        "evals": [
+            (
+                "rl_single_E_batchnorm",
+                "Qwen3-1.7B + GRPO, all rewards, batch norm",
+                True,
+                "easy medium",
+                50,
+            )
+        ],
+    },
+    # F: everything together. Skill reward, batch scaling, and the action held 3 s.
+    "F": {
+        "train": "--steps 400 --time-budget-s 10800 --adv-norm batch --hold-s 3",
+        "rewards": "skill",
+        "n_states": 3000,
+        "evals": [
+            (
+                "rl_single_F_skill_hold3",
+                "Qwen3-1.7B + GRPO, skill reward, 3 s hold, batch norm",
+                True,
+                "easy medium",
+                50,
+            )
+        ],
+    },
 }
 
 

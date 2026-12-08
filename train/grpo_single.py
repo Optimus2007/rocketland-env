@@ -38,7 +38,11 @@ REWARD_SETS = {
     # w_format, w_prediction, w_calibration, w_action
     "all": (0.1, 0.2, 0.1, 0.6),
     "no_prediction": (0.1, 0.0, 0.0, 0.6),
+    # same weights, but prediction and calibration are scored as skill over the constant
+    # speed guess, so making the rocket easy to predict earns nothing
+    "skill": (0.1, 0.2, 0.1, 0.6),
 }
+SKILL_SETS = {"skill"}
 
 
 @dataclass
@@ -63,6 +67,11 @@ class Config:
     eval_states: int = 128  # held out states for the single step eval
     time_budget_s: float = 0.0  # stop early (and save) after this many seconds, 0 = off
     micro_batch: int = 2  # replies per forward/backward pass, the gradient is the same
+    hold_s: int = 1  # seconds the action is held before the scripted controller takes over
+    # "group": (r - group mean) / max(group std, std_floor), the original GRPO scaling.
+    # "batch": (r - group mean) / max(std of those over the whole step, std_floor). Groups
+    # where only tiny differences exist are no longer blown up to a full unit.
+    adv_norm: str = "group"
 
 
 def group_advantages(rewards: list[float], std_floor: float) -> list[float] | None:
@@ -70,6 +79,19 @@ def group_advantages(rewards: list[float], std_floor: float) -> list[float] | No
     if float(r.max() - r.min()) < 1e-6:
         return None
     return list((r - r.mean()) / max(float(r.std()), std_floor))
+
+
+def batch_advantages(groups: list[list[float]], std_floor: float) -> list[list[float] | None]:
+    """Center inside each group, scale by one std over the whole step."""
+    centered: list[np.ndarray | None] = []
+    for g in groups:
+        r = np.asarray(g, dtype=float)
+        centered.append(None if float(r.max() - r.min()) < 1e-6 else r - r.mean())
+    live = [c for c in centered if c is not None]
+    if not live:
+        return [None] * len(groups)
+    scale = max(float(np.concatenate(live).std()), std_floor)
+    return [None if c is None else list(c / scale) for c in centered]
 
 
 def load_states(path: Path) -> list[StateSample]:
@@ -88,6 +110,23 @@ def summarise_scores(scores, totals, replies) -> dict:
         "format": float(np.mean([s.format for s in scores])),
         "prediction": float(np.mean([s.prediction for s in scores])),
         "calibration": float(np.mean([s.calibration for s in scores])),
+        "prediction_skill": float(np.mean([s.prediction_skill for s in scores])),
+        "calibration_skill": float(np.mean([s.calibration_skill for s in scores])),
+        "skill_hit_rate": float(np.mean([s.skill_hit for s in ok])) if ok else 0.0,
+        "naive_hit_rate": float(
+            np.mean(
+                [
+                    abs(s.naive_alt_err) <= 10.0 and abs(s.naive_vz_err) <= 2.0
+                    for s in ok
+                    if s.naive_alt_err is not None
+                ]
+            )
+        )
+        if ok
+        else 0.0,
+        "median_abs_naive_vz_err": float(
+            np.median([abs(s.naive_vz_err) for s in scores if s.naive_vz_err is not None])
+        ),
         "action": float(np.mean([s.action for s in scores])),
         "landed_after_takeover": outcomes.get("success", 0) / n,
         "outcomes": outcomes,
@@ -201,8 +240,8 @@ class Trainer:
         return groups
 
     def score(self, s: StateSample, reply: str):
-        r = score_reply(s, reply)
-        return r, r.total(*self.weights)
+        r = score_reply(s, reply, hold_s=self.cfg.hold_s)
+        return r, r.total(*self.weights, skill=self.cfg.rewards in SKILL_SETS)
 
     def sync_adapter(self, step: int) -> Path:
         from vllm.lora.request import LoRARequest
@@ -298,14 +337,20 @@ class Trainer:
             groups = self.generate(states, cfg.group_size, cfg.temperature)
             t_gen = time.time() - t0
             batches, scores, totals, replies, kept, distinct = [], [], [], [], 0, []
-            for s, (p_ids, g) in zip(states, groups, strict=True):
+            group_totals = []
+            for s, (_, g) in zip(states, groups, strict=True):
                 rs = [self.score(s, text) for text, _ in g]
                 gt = [t for _, t in rs]
+                group_totals.append(gt)
                 scores += [r for r, _ in rs]
                 totals += gt
                 replies += [text for text, _ in g]
                 distinct.append(len({text for text, _ in g}))
-                adv = group_advantages(gt, cfg.std_floor)
+            if cfg.adv_norm == "batch":
+                advs = batch_advantages(group_totals, cfg.std_floor)
+            else:
+                advs = [group_advantages(gt, cfg.std_floor) for gt in group_totals]
+            for (p_ids, g), adv in zip(groups, advs, strict=True):
                 if adv is None:
                     continue
                 kept += 1
