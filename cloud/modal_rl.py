@@ -157,7 +157,7 @@ def job(run: str, plan_override: str = "") -> None:
 @app.function(
     image=image,
     gpu="L4",
-    timeout=24 * 3600,
+    timeout=3 * 3600,  # hard stop, about $2.40 on an L4, so a hang can't eat the budget
     volumes={"/out": vol, "/hf": hf_cache},
 )
 def multiturn(init_run: str, steps: int = 30) -> None:
