@@ -301,6 +301,58 @@
 | 7 | 83.2 | -45.5 | 0.25 | 0.0 | 58.0 | -39.5 | 0.30 | no |
 | 8 | 36.4 | -48.1 | 0.25 | 0.0 | 12.0 | -49.5 | 0.30 | no |
 
+## R2: SFT + reverse curriculum
+
+```
+{
+  "episodes": 100,
+  "outcomes": {
+    "timeout": 66,
+    "crashed": 33,
+    "landed": 1
+  },
+  "turns_with_prediction": 2748,
+  "prediction_is_constant_speed_share_tol_0.15": 0.0,
+  "prediction_is_constant_speed_share_tol_0.5": 0.000727802037845706,
+  "median_abs_vz_change_per_turn": 3.0175000000000005,
+  "most_common_throttle": 0.49,
+  "most_common_throttle_share": 0.08042212518195051,
+  "distinct_throttles": 49
+}
+```
+
+### crashed
+
+`results/rl/example_flights/r2__sft___reverse_curriculum__crashed__easy_100005.jsonl` (easy seed 100005), 15 turns, ended: crashed, impact 9.2 m/s
+
+| t (s) | alt (m) | vz (m/s) | throttle | tilt (deg) | predicted alt | predicted vz | conf | hit |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 381.8 | -29.9 | 0.00 | -4.6 | 349.9 | -29.1 | 0.80 | no |
+| 1 | 347.1 | -39.0 | 0.00 | -4.6 | 296.3 | -31.0 | 0.80 | no |
+| 2 | 303.4 | -47.9 | 0.29 | -1.6 | 226.7 | -33.3 | 0.80 | no |
+| 3 | 254.6 | -49.6 | 0.72 | -0.6 | 166.3 | -31.3 | 0.80 | no |
+| 4 | 209.6 | -40.7 | 0.69 | -0.2 | 133.5 | -24.9 | 0.80 | no |
+| 5 | 173.3 | -32.5 | 0.59 | -0.1 | 111.1 | -20.4 | 0.80 | no |
+| ... | | | | | | | | |
+| 13 | 11.9 | -12.5 | 0.49 | -0.6 | 6.2 | -3.8 | 0.80 | no |
+| 14 | 1.1 | -9.3 | 0.43 | -0.4 | 0.0 | -5.2 | 0.80 | no |
+
+### timeout
+
+`results/rl/example_flights/r2__sft___reverse_curriculum__timeout__easy_100000.jsonl` (easy seed 100000), 30 turns, ended: timeout
+
+| t (s) | alt (m) | vz (m/s) | throttle | tilt (deg) | predicted alt | predicted vz | conf | hit |
+|---|---|---|---|---|---|---|---|---|
+| 0 | 333.9 | -25.4 | 0.00 | 3.6 | 298.5 | -44.7 | 0.80 | no |
+| 1 | 303.7 | -34.6 | 0.00 | 2.3 | 269.2 | -44.5 | 0.80 | yes |
+| 2 | 264.3 | -43.6 | 0.61 | 0.5 | 207.9 | -33.7 | 0.80 | no |
+| 3 | 223.9 | -37.5 | 0.62 | 0.3 | 156.3 | -27.3 | 0.80 | no |
+| 4 | 189.7 | -31.2 | 0.60 | -0.2 | 119.5 | -20.9 | 0.80 | no |
+| 5 | 161.5 | -25.4 | 0.48 | -0.9 | 96.8 | -23.9 | 0.80 | no |
+| ... | | | | | | | | |
+| 28 | 17.2 | 7.2 | 0.51 | -0.9 | 9.3 | -3.7 | 0.80 | no |
+| 29 | 26.6 | 11.4 | 0.61 | -0.9 | 14.7 | -22.2 | 0.80 | no |
+
 ## Single step action reward on the held out states, by throttle
 
 **step 0 (both runs)** (`runs/rl_modal/A/eval_replies/step_0000.jsonl`)

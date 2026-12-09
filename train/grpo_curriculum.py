@@ -87,6 +87,14 @@ def run_from_starts(generate, starts, group_size: int) -> list[EpisodeRun]:
     return runs
 
 
+def parse_levels(text: str) -> tuple[int, ...]:
+    """ "5,6,7,0" -> (5, 6, 7, 0). Seconds of model control, easiest first, 0 = all."""
+    levels = tuple(int(x) for x in text.split(",") if x.strip())
+    if not levels:
+        raise ValueError("no levels given")
+    return levels
+
+
 @dataclass
 class CurriculumConfig(GRPOConfig):
     tier: str = "easy"
@@ -95,13 +103,18 @@ class CurriculumConfig(GRPOConfig):
     replay_share: float = 0.25  # share of seeds per step drawn from earlier levels
     time_budget_s: float = 0.0  # stop and save after this long, 0 = off
     turns_per_episode: int = 0  # use every model turn, flights here are short
+    levels: str = ",".join(str(k) for k in LEVELS)  # handover seconds, easiest first, 0 = all
+    start_level: int = 0  # index into levels, to resume a curriculum from a saved adapter
 
 
 class CurriculumTrainer(Trainer):
     def __init__(self, cfg: CurriculumConfig, out: Path) -> None:
         super().__init__(cfg, out)
         self.ccfg = cfg
-        self.level = 0
+        self.levels = parse_levels(cfg.levels)
+        if not 0 <= cfg.start_level < len(self.levels):
+            raise ValueError(f"start_level {cfg.start_level} outside {self.levels}")
+        self.level = cfg.start_level
         self._scripted: dict[int, list[Action]] = {}
 
     def _pick_seeds(self, n: int) -> list[int]:
@@ -129,8 +142,8 @@ class CurriculumTrainer(Trainer):
             t0 = time.time()
             seeds = self._pick_seeds(cfg.seeds_per_step)
             n_replay = round(cfg.replay_share * len(seeds)) if self.level > 0 else 0
-            levels = [LEVELS[self.level]] * (len(seeds) - n_replay) + [
-                LEVELS[self.rng.randrange(0, self.level)] for _ in range(n_replay)
+            levels = [self.levels[self.level]] * (len(seeds) - n_replay) + [
+                self.levels[self.rng.randrange(0, self.level)] for _ in range(n_replay)
             ]
             starts = [
                 (cfg.tier, s, start_prefix(self._scripted[s], k))
@@ -148,14 +161,14 @@ class CurriculumTrainer(Trainer):
             cur = [
                 r
                 for r, k in zip(runs, np.repeat(levels, cfg.group_size), strict=True)
-                if k == LEVELS[self.level]
+                if k == self.levels[self.level]
             ]
             cur_success = float(np.mean([r.result.success for r in cur])) if cur else 0.0
             history.append(cur_success)
             row = {
                 "step": step,
                 "level": self.level,
-                "handover_s": LEVELS[self.level],
+                "handover_s": self.levels[self.level],
                 "success_at_level": cur_success,
                 "success": float(np.mean([r.result.success for r in runs])),
                 "reward": float(np.mean([r.reward.total for r in runs])),
@@ -173,11 +186,11 @@ class CurriculumTrainer(Trainer):
             if (
                 len(history) >= 2
                 and min(history[-2:]) >= cfg.advance_at
-                and self.level < len(LEVELS) - 1
+                and self.level < len(self.levels) - 1
             ):
                 self.level += 1
                 history = []
-                row["advanced_to"] = LEVELS[self.level]
+                row["advanced_to"] = self.levels[self.level]
             if step % cfg.eval_every == 0:
                 row.update(self.evaluate(step))
             self.log(row)
@@ -187,7 +200,7 @@ class CurriculumTrainer(Trainer):
         self.model.save_pretrained(self.out / "adapter_final")
         (self.out / "curriculum.json").write_text(
             json.dumps(
-                {"final_level": self.level, "handover_s": LEVELS[self.level], "steps": step},
+                {"final_level": self.level, "handover_s": self.levels[self.level], "steps": step},
                 indent=2,
             )
         )

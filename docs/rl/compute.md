@@ -22,8 +22,9 @@
 | F | L4 | about 3.3 h | stopped by the cap at step 97, no flights |
 | R smoke test | H100 | a few minutes | checked the curriculum code, model landed 7 of 8 and 8 of 8 at the 3 s level |
 | R | H100 | about 2.2 h | stopped by the cap at step 54, held out checks at steps 0, 25, 50 |
+| R2 (Kaggle, 9 to 10 Dec) | 2 x T4, free | 11.05 h | setup and training ended at 9.49 h (21 steps, from R's step 25 adapter), held out checks at steps 0, 10, 20, then 50 easy + 50 medium flights (1.55 h) |
 
-The wall clock numbers come from `timings.json` and the job logs on the volume `rocketland-rl`.
+The wall clock numbers come from `timings.json` and the job logs on the volume `rocketland-rl`, and for R2 from the Kaggle kernel output (`timings.json`). R2 cost nothing: Kaggle's free GPU quota, about 11 of the 30 weekly hours.
 
 ## Cost
 

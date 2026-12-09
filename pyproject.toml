@@ -54,3 +54,4 @@ markers = [
 [tool.ruff.lint.per-file-ignores]
 "rocketland/prompt.py" = ["E501"]  # the system prompt is prose, wrapping it would change the text
 "tests/*" = ["E501"]  # long JSON literals read better on one line
+"kaggle/*" = ["E501"]  # the job script is a template string, its shell commands stay on one line
