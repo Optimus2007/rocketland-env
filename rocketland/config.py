@@ -181,6 +181,10 @@ class RewardConfig:
 
 
 ACTION_MODES = ("tilt", "gimbal")
+# What the system prompt says the model is scored on. "both" is the standard prompt; the
+# other two are for the dark room probe (analysis/dark_room.py): does a model told it is
+# scored only on predictions make its rocket easier to predict instead of landing it?
+SCORING_MODES = ("both", "prediction", "landing")
 
 
 @dataclass(frozen=True)
@@ -189,7 +193,10 @@ class PromptConfig:
     # "tilt": the model asks for a target tilt and the autopilot steers (default).
     # "gimbal": the model sets the engine gimbal directly, the expert mode.
     action_mode: str = "tilt"
+    scoring: str = "both"  # see SCORING_MODES
 
     def __post_init__(self) -> None:
         if self.action_mode not in ACTION_MODES:
             raise ValueError(f"action_mode must be one of {ACTION_MODES}")
+        if self.scoring not in SCORING_MODES:
+            raise ValueError(f"scoring must be one of {SCORING_MODES}")

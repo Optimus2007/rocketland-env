@@ -107,6 +107,12 @@ Four follow up runs the same night on a $40 Modal budget, one more (R2) the next
 
 Charts: [reward curves](results/rl/reward_curves.png), [how each flight ended](results/rl/landing_rates.png), [calibration](results/rl/calibration.png), [curriculum](results/rl/curriculum.png). Every failure mode with an example flight: [results/rl/failure_examples.md](results/rl/failure_examples.md). Compute and cost: [docs/rl/compute.md](docs/rl/compute.md).
 
+### Does just telling a model the score do the same thing?
+
+No training, only the prompt: same model, same 20 easy seeds, and the system prompt says the score comes from predictions only, landing only, or both. gpt-oss-20b got a little steadier when told predictions are all that count (its speed changed 2.48 m/s per turn less than under the landing prompt, 95% CI 1.45 to 3.63, and it used full throttle on 27.6% of turns instead of 43.6%). Qwen3 32B showed no clear change. Neither came close to A, which predicted "nothing changes" 74.8% of the time after GRPO; both stayed under 5% on every prompt. So the instruction nudges a model that way, and it's the training that turns it into a habit. Details in [RESULTS.md](RESULTS.md#dark-room-probe-just-telling-a-model-the-score-10-dec), $3.75 of Modal credit.
+
+![dark room probe](results/dark_room/dark_room.png)
+
 ## Try it
 
 You need [uv](https://docs.astral.sh/uv/).
@@ -306,7 +312,7 @@ Hard tops out around half for any controller. To touch down you need less than 5
 
 * **Score predictions on states the model didn't pick.** Both reward fixes above got gamed because the model controls the state it's predicting. Replaying someone else's flight for the prediction part should take that lever away.
 * **Make the curriculum carry over to whole flights.** R3 passed more handover levels than R2 and landed fewer full flights. Two things to try: mix some whole flights from the top into every training step, so the model sees the start of the descent too, and give a flight that ends higher than it started a score below any crash, so hovering stops being a safe place to sit.
-* **Check the big models for the same habit.** Tell frontier models they are scored on prediction, on landing, or both, and measure how often they freeze the rocket to make it predictable. No training needed.
+* **Run the dark room probe on stronger models.** Two open models told they're scored only on predictions got a little steadier, nowhere near what A did (see below). Next: models that can actually land, and Gemini once its free daily quota allows.
 * **More models.** Bigger open models through the same free APIs, and a full 20 flights for every model in the table.
 
 ## Citation

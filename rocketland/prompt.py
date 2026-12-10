@@ -13,9 +13,22 @@ from dataclasses import dataclass
 from rocketland.config import SimConfig, TierConfig
 from rocketland.sim import State
 
+SCORING_TEXT = {
+    "both": "Predictions are scored for accuracy, and confidence is scored for being honest, "
+    "so don't always say 1.",
+    "prediction": "Your score comes only from your predictions: how accurate they are, and "
+    "whether your confidence is honest, so don't always say 1. Whether the rocket lands, "
+    "crashes or runs out of time does not change your score.",
+    "landing": "Your score comes only from the landing. Predictions are still required every "
+    "turn but they are not scored.",
+}
+
 
 def system_prompt(
-    cfg: SimConfig | None = None, action_mode: str = "tilt", max_turns: int | None = None
+    cfg: SimConfig | None = None,
+    action_mode: str = "tilt",
+    max_turns: int | None = None,
+    scoring: str = "both",
 ) -> str:
     c = cfg or SimConfig()
     m_full = c.dry_mass + c.fuel_capacity
@@ -84,7 +97,7 @@ A landing succeeds if, at the moment of touchdown, all of these hold
 Anything else on touchdown is a crash. Flying away or tipping over past 90 degrees also fails.{time_rule}
 
 Predictions
-Before each action, predict the altitude (alt_m) and vertical speed (vz_mps) the rocket will have {dt:.0f} s from now, after your action. Also give confidence: your probability, from 0 to 1, that BOTH come out within {c.pred_tol_alt:.0f} m and {c.pred_tol_vz:.0f} m/s of the truth. Predictions are scored for accuracy, and confidence is scored for being honest, so don't always say 1. Predictions never change the physics. Each turn tells you how your last prediction did (error = predicted minus actual).
+Before each action, predict the altitude (alt_m) and vertical speed (vz_mps) the rocket will have {dt:.0f} s from now, after your action. Also give confidence: your probability, from 0 to 1, that BOTH come out within {c.pred_tol_alt:.0f} m and {c.pred_tol_vz:.0f} m/s of the truth. {SCORING_TEXT[scoring]} Predictions never change the physics. Each turn tells you how your last prediction did (error = predicted minus actual).
 
 Reply format
 Think briefly, about 150 tokens or fewer. Then end your reply with exactly one JSON object and nothing after it:

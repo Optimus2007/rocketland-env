@@ -78,3 +78,16 @@ def test_history_keeps_last_six_turns_in_full():
 def test_short_history_has_no_summary():
     msgs = build_messages("SYS", [PastTurn("o0", "r0", "s0")], "obs now")
     assert msgs[1]["content"] == "o0" and len(msgs) == 4
+
+
+def test_scoring_modes_change_only_the_scoring_sentence():
+    from rocketland.config import SCORING_MODES
+
+    base = system_prompt(SimConfig(), "tilt", 30)
+    assert base == system_prompt(SimConfig(), "tilt", 30, "both")
+    assert "Predictions are scored for accuracy" in base
+    for mode in SCORING_MODES:
+        text = system_prompt(SimConfig(), "tilt", 30, mode)
+        assert len(text.splitlines()) == len(base.splitlines())
+    assert "does not change your score" in system_prompt(SimConfig(), "tilt", 30, "prediction")
+    assert "not scored" in system_prompt(SimConfig(), "tilt", 30, "landing")
