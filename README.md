@@ -312,7 +312,7 @@ Hard tops out around half for any controller. To touch down you need less than 5
 
 * **Score predictions on states the model didn't pick.** Both reward fixes above got gamed because the model controls the state it's predicting. Replaying someone else's flight for the prediction part should take that lever away.
 * **Make the curriculum carry over to whole flights.** R3 passed more handover levels than R2 and landed fewer full flights. Two things to try: mix some whole flights from the top into every training step, so the model sees the start of the descent too, and give a flight that ends higher than it started a score below any crash, so hovering stops being a safe place to sit.
-* **Run the dark room probe on stronger models.** Two open models told they're scored only on predictions got a little steadier, nowhere near what A did (see below). Still to add: gpt-oss-120b (it needs two GPUs with this vLLM version) and Gemini Flash Lite (partly done, finishes on the free tier with `runs/logs/darkroom.sh`). After that, models that can actually land.
+* **Run the dark room probe on stronger models.** Two open models told they're scored only on predictions got a little steadier, nowhere near what A did (see below). Still to add: gpt-oss-120b (it needs two GPUs with this vLLM version) and Gemini Flash Lite (partly done, can finish on the free API tier). After that, models that can actually land.
 * **More models.** Bigger open models through the same free APIs, and a full 20 flights for every model in the table.
 
 ## Citation
