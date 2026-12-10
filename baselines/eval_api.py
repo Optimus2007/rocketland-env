@@ -22,7 +22,14 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from rocketland.config import ACTION_MODES, EVAL_SEEDS, TIERS, PromptConfig, TierConfig
+from rocketland.config import (
+    ACTION_MODES,
+    EVAL_SEEDS,
+    SCORING_MODES,
+    TIERS,
+    PromptConfig,
+    TierConfig,
+)
 from rocketland.episode import EpisodeResult, run_episode
 from rocketland.logging_utils import EpisodeLogger, episode_path
 from rocketland.stats import summarise
@@ -208,6 +215,7 @@ def run_one(
     run_dir: Path,
     sample: int,
     action_mode: str = "tilt",
+    scoring: str = "both",
 ):
     turn_counter = {"n": 0}
 
@@ -221,7 +229,9 @@ def run_one(
         return Reply(cleaned, reasoning)
 
     logger = EpisodeLogger(episode_path(run_dir, tier.name, seed), model=client.model)
-    policy = LLMPolicy(complete, tier, prompt_cfg=PromptConfig(action_mode=action_mode))
+    policy = LLMPolicy(
+        complete, tier, prompt_cfg=PromptConfig(action_mode=action_mode, scoring=scoring)
+    )
     return run_episode(policy, tier, seed, logger=logger)
 
 
@@ -252,6 +262,12 @@ def main() -> None:
         default="tilt",
         help="tilt: model picks a target tilt (default). gimbal: model sets the gimbal",
     )
+    ap.add_argument(
+        "--scoring",
+        choices=list(SCORING_MODES),
+        default="both",
+        help="what the prompt says is scored (both, or prediction or landing only)",
+    )
     args = ap.parse_args()
 
     api_key = os.environ.get(args.api_key_env)
@@ -275,6 +291,8 @@ def main() -> None:
             extra_body=extra,
         )
         mode_tag = "" if args.action_mode == "tilt" else f"_{args.action_mode}"
+        if args.scoring != "both":
+            mode_tag += f"_score_{args.scoring}"
         run_name = args.run_name or (
             f"m2_{safe_name(model)}_{args.tier}_t{args.temperature:g}{mode_tag}"
         )
@@ -283,7 +301,8 @@ def main() -> None:
         results: list[EpisodeResult] = []
         with ThreadPoolExecutor(max_workers=args.concurrency) as pool:
             futures = [
-                pool.submit(run_one, client, tier, s, run_dir, 0, args.action_mode) for s in seeds
+                pool.submit(run_one, client, tier, s, run_dir, 0, args.action_mode, args.scoring)
+                for s in seeds
             ]
             for s, f in zip(seeds, futures, strict=True):
                 try:
@@ -309,6 +328,7 @@ def main() -> None:
             "base_url": args.base_url,
             "temperature": args.temperature,
             "action_mode": args.action_mode,
+            "scoring": args.scoring,
             "max_tokens": args.max_tokens,
             "seed_set": "eval",
             "seeds": [seeds[0], seeds[-1]],
