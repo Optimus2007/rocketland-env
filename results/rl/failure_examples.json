@@ -121,6 +121,20 @@
     "most_common_throttle_share": 0.08042212518195051,
     "distinct_throttles": 49
   },
+  "R3: R2 + softer crash reward": {
+    "episodes": 100,
+    "outcomes": {
+      "timeout": 99,
+      "crashed": 1
+    },
+    "turns_with_prediction": 3487,
+    "prediction_is_constant_speed_share_tol_0.15": 0.0,
+    "prediction_is_constant_speed_share_tol_0.5": 0.0,
+    "median_abs_vz_change_per_turn": 1.3831,
+    "most_common_throttle": 0.38,
+    "most_common_throttle_share": 0.305993690851735,
+    "distinct_throttles": 65
+  },
   "action_reward_by_throttle": {
     "step 0 (both runs)": {
       "anything else": {
