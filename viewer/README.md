@@ -36,13 +36,3 @@ The flights that ship with the site are picked in `analysis/export_viewer.py`:
 Built with Vite, React, three.js, React Three Fiber and postprocessing (bloom and filmic
 tone mapping). The rocket, ground and pad are all made in code, so the site loads no model
 or image files.
-
-## Launch film
-
-`film.html` is a scripted 57 second film made from the same scene: fixed camera moves, titles, and real replays. It doesn't play by itself. `scripts/render_film.mjs` steps it one frame at a time in Chrome and pipes the frames into ffmpeg, so the result is a smooth 1080p 60 fps MP4 however slow a frame is to draw. With the dev server running on port 5199 (`npx vite --port 5199`):
-
-```bash
-FFMPEG=$(which ffmpeg) node scripts/render_film.mjs rocketland_launch.mp4   # needs playwright and Chrome
-```
-
-Open `film.html?t=12.5` in a browser to look at a single moment. `window.film.cues()` gives the per frame throttle, crashes, touchdowns, prediction grades and cuts, which the soundtrack is built from. The music and effects are synthesized.
