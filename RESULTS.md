@@ -1,6 +1,6 @@
 # Results after RL (8 Dec 2026)
 
-Short version: single step GRPO made Qwen3-1.7B a near perfect one second forecaster and a worse pilot. None of the three trained models (A, B, and A plus multi turn GRPO) landed a single flight out of 100 each, and neither did the two follow up runs that got to full flights (D and E). The run that was paid for predictions found a shortcut: it stopped steering and held a throttle that keeps its speed almost constant, so the "nothing changes" guess comes true. It then flies straight into the ground at about 35 m/s. The run without the prediction reward kept copying the example reply from the prompt and flew away like the untrained model. A follow up that paid only for beating the constant speed guess found the mirror image shortcut: it made its speed change so fast that the guess fails, and flew away. A reverse curriculum run (R) was the first to land training flights, but it stalled when the handover moved from 5 s to 8 s before touchdown. A finer version on free Kaggle GPUs (R2) relearned 5 s, stalled again at 6 s, and landed 1 of 100 full flights on its own. See [Follow up runs](#follow-up-runs-night-of-8-to-9-dec) and [R2](#r2-a-finer-curriculum-on-kaggle-9-to-10-dec).
+Short version: single step GRPO made Qwen3-1.7B a near perfect one second forecaster and a worse pilot. None of the three trained models (A, B, and A plus multi turn GRPO) landed a single flight out of 100 each, and neither did the two follow up runs that got to full flights (D and E). The run that was paid for predictions found a shortcut: it stopped steering and held a throttle that keeps its speed almost constant, so the "nothing changes" guess comes true. It then flies straight into the ground at about 35 m/s. The run without the prediction reward kept copying the example reply from the prompt and flew away like the untrained model. A follow up that paid only for beating the constant speed guess found the mirror image shortcut: it made its speed change so fast that the guess fails, and flew away. A reverse curriculum run (R) was the first to land training flights, but it stalled when the handover moved from 5 s to 8 s before touchdown. A finer version on free Kaggle GPUs (R2) relearned 5 s, stalled again at 6 s, and landed 1 of 100 full flights on its own. R3 lowered the bar to move on and made soft crashes worth more: it got further through the curriculum (to 8 s) and landed 0 of 100 full flights. See [Follow up runs](#follow-up-runs-night-of-8-to-9-dec), [R2](#r2-a-finer-curriculum-on-kaggle-9-to-10-dec) and [R3](#r3-lower-bar-softer-crash-penalty-10-dec).
 
 Every number below comes from code that was run. The commands are at the bottom. Rates are cut, not rounded, to the digits shown, so nothing is rounded up.
 
@@ -196,6 +196,34 @@ R stalled when the handover jumped from 5 s to 8 s, so R2 uses smaller steps: 3,
 
 What it adds: the curriculum is the only thing so far that pushed GRPO towards landing whole flights, but each extra second of handover costs a lot of steps, and on free T4s there aren't many steps to spend. Two things look worth trying next: a curriculum that moves on at a lower bar (say 30%) so it spends less time stuck, and a reward for the last few metres (hovering at 9 m and drifting up should score worse than touching down at 3 m/s).
 
+## R3: lower bar, softer crash penalty (10 Dec)
+
+R3 tries the two fixes R2 pointed at. It starts from R2's final adapter at the 6 s level, on the same list of levels, and changes two things:
+
+* **Bar to move on: 30% instead of 50%** of training flights landed, two steps in a row.
+* **Crash score: 0.6 x exp(-impact / 5) instead of 0.3 x exp(-impact / 10).** A crash at 3.5 m/s now scores 0.297 and one at 12.8 m/s scores 0.046, so a near miss is worth about 6 times a hard crash (before: 0.211 and 0.083, about 2.5 times). A flight that runs out of time still scores 0.
+
+Everything else is R2's setup. It ran on one Modal H100 in bfloat16 with a 3.5 hour training budget, held out checks every 25 steps, then the same 50 easy and 50 medium flights. Total 3.64 hours, at most $17.84 of Modal credit including a 2 step smoke test.
+
+* **It moved through the curriculum faster than R2.** 6 s took 10 steps (landing 6.2% to 56.2% of training flights, mean 30.4%), 7 s took 51 steps (0.0% to 43.7%, mean 8.2%), and it was at 8 s for the last 9 steps (10.4% to 37.5%). A step took 181 s on average (99 to 288 s), so 3.5 hours bought 70 steps.
+* **On 20 held out easy flights during training it landed 0** at steps 0, 25 and 50.
+
+### Full flights, 50 easy and 50 medium
+
+| | landed (95% CI) | crashed | out of time | hits (95% CI) | constant speed guess on the same turns |
+|---|---|---|---|---|---|
+| easy | 0.0% (0.0% to 0.0%) | 1 | 49 | 4.5% (3.0% to 6.4%) | 67.7% |
+| medium | 0.0% (0.0% to 0.0%) | 0 | 50 | 1.2% (0.5% to 2.1%) | 62.3% |
+
+* **Worse than R2 on full flights.** 99 of 100 ran out of time. It brakes even earlier than R2: the lowest point of those flights has a median of 102.1 m (59.7 m on easy, 164.8 m on medium) against 53.0 m for R2, and 91 of the 99 were climbing at the end. Only 1 of 100 got below 20 m moving slower than 2 m/s (16 for R2). The one crash was at 6.78 m/s.
+* **The softer crash penalty had nothing to work on.** It only changes the score of flights that reach the ground, and almost none of R3's training flights at 7 s and 8 s did so softly. Hovering until time runs out scores 0 under both rewards, so the change never pushed the model away from hovering.
+* **Why passing more levels made it worse.** The model only trains on the last 6 to 8 seconds of a descent, starting low and slow. What it learns there, brake hard, it applies from the top of a full flight, where it stops the rocket hundreds of metres up. More practice at 7 s and 8 s made that habit stronger. The curriculum as built never shows the model the first 20 seconds of a flight.
+* **Predictions are worse again.** 4.5% hits on easy against 67.7% for the constant speed guess, confidence still 0.80 every turn. Its slow drifting makes the guess easy, and it doesn't use that.
+
+![curriculum](results/rl/curriculum.png)
+
+What it adds: a lower bar gets a model through the levels, but passing levels isn't the same as flying. Next I'd train on some whole flights from the top in every step alongside the short starts, and score a flight that ends higher than it started below any crash.
+
 ## What I take from this
 
 * A one second action reward with a scripted takeover can't tell a good policy from a good opening move. The scripted controller covers for almost anything, so the action signal stayed flat in both runs.
@@ -254,6 +282,16 @@ PYTHONPATH=. python -m analysis.rl_failures --out results/rl/failure_examples.md
 cp runs/kaggle_r2/out/runs/rl_curriculum_R2/episodes/easy_100032.jsonl results/rl/example_flights/r2__sft___reverse_curriculum__landed__easy_100032.jsonl
 PYTHONPATH=. python -m analysis.make_media duel runs/rl_baseline_pd_tilt_50/episodes/easy_100032.jsonl results/rl/example_flights/r2__sft___reverse_curriculum__landed__easy_100032.jsonl --out results/rl/r2_landing.gif --left-label "scripted controller" --right-label "Qwen3-1.7B, SFT + reverse curriculum (R2)" --left-sub "lands" --right-sub "lands on its own, 1 of 100 flights" --title "R2 lands a full easy flight on its own, seed 100032"
 PYTHONPATH=. python -m analysis.rl_curriculum_plot --run "R (H100)=runs/rl_modal/R/train/metrics.jsonl" --run "R2 (Kaggle T4s)=runs/kaggle_r2/out/train/metrics.jsonl@25" --out results/rl/curriculum.png
+# R3 (10 Dec): one Modal H100 from R2's final adapter
+modal volume put rocketland-rl <R2 adapter_final folder> /R2_init
+PYTHONPATH=. modal run cloud/modal_rl.py --curriculum-name R3smoke --curriculum-init R2_init --no-curriculum-flights --curriculum-args "--steps 2 --seeds-per-step 2 --group-size 4 --eval-every 2 --eval-episodes 2 --levels 3,5,6,7,8,10,12,14,16,20,0 --start-level 2 --advance-at 0.3 --crash-credit 0.6 --crash-scale 5"
+PYTHONPATH=. modal run --detach cloud/modal_rl.py --curriculum-name R3 --curriculum-init R2_init --curriculum-args "--time-budget-s 12600 --levels 3,5,6,7,8,10,12,14,16,20,0 --start-level 2 --advance-at 0.3 --crash-credit 0.6 --crash-scale 5"
+modal volume get rocketland-rl /R3/ runs/rl_modal/R3
+# the R3 commands below replace the matching ones above
+PYTHONPATH=. python -m analysis.rl_report --out results/rl/episode_metrics.json (the nine pilots above) "R3: R2 + softer crash reward=runs/rl_modal/R3/runs/rl_curriculum_R3"
+PYTHONPATH=. python -m analysis.rl_plots --report results/rl/episode_metrics.json (the four metrics files above) --out results/rl
+PYTHONPATH=. python -m analysis.rl_failures --out results/rl/failure_examples.md (the nine pilots above) "R3: R2 + softer crash reward=runs/rl_modal/R3/runs/rl_curriculum_R3" --eval-replies (the five above)
+PYTHONPATH=. python -m analysis.rl_curriculum_plot --run "R (H100)=runs/rl_modal/R/train/metrics.jsonl" --run "R2 (Kaggle T4s)=runs/kaggle_r2/out/train/metrics.jsonl@25" --run "R3 (H100)=runs/rl_modal/R3/train/metrics.jsonl@46" --out results/rl/curriculum.png
 ```
 
-The training logs (`metrics.jsonl`, held out replies every 25 steps, every 50th adapter) are on the Modal volume `rocketland-rl` and in `runs/rl_modal/` locally; R2's are in the Kaggle kernel output and `runs/kaggle_r2/` (not committed, `runs/` is ignored).
+The training logs (`metrics.jsonl`, held out replies every 25 steps, every 50th adapter) are on the Modal volume `rocketland-rl` and in `runs/rl_modal/` locally; R2's are in the Kaggle kernel output and `runs/kaggle_r2/`, R3's in `runs/rl_modal/R3/` (not committed, `runs/` is ignored).

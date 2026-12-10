@@ -37,6 +37,21 @@ LEVELS = (3, 5, 8, 12, 16, 20, 0)  # seconds of model control before touchdown, 
 TASK_REWARD = RewardConfig(w_landing=0.9, w_fuel=0.1, w_prediction=0.0, w_calibration=0.0)
 
 
+def task_reward(crash_credit: float, crash_scale: float) -> RewardConfig:
+    """Landing and fuel only. ``crash_credit`` and ``crash_scale`` set how much a crash is
+    worth: crash_credit * exp(-impact / crash_scale). A flight that runs out of time
+    still scores 0, so with a bigger credit and a smaller scale a touchdown a little too
+    fast ranks clearly above both a hard crash and hovering until time runs out."""
+    return RewardConfig(
+        w_landing=0.9,
+        w_fuel=0.1,
+        w_prediction=0.0,
+        w_calibration=0.0,
+        crash_credit=crash_credit,
+        crash_scale=crash_scale,
+    )
+
+
 def scripted_flight(tier: str, seed: int) -> tuple[list[Action], bool]:
     """The scripted controller's actions for a whole flight (rounded like a written
     reply), and whether it landed."""
@@ -58,7 +73,9 @@ def start_prefix(actions: list[Action], k: int) -> list[Action]:
     return actions[: len(actions) - k]
 
 
-def run_from_starts(generate, starts, group_size: int) -> list[EpisodeRun]:
+def run_from_starts(
+    generate, starts, group_size: int, reward_cfg: RewardConfig = TASK_REWARD
+) -> list[EpisodeRun]:
     """Like ``rocketland.batch.run_batch`` but each flight begins from a replayed state.
     ``starts`` is a list of (tier, seed, prefix)."""
     slots = []
@@ -83,7 +100,7 @@ def run_from_starts(generate, starts, group_size: int) -> list[EpisodeRun]:
     runs = []
     for seed, k, stepper, _, _, turns in slots:
         result = stepper.result()
-        runs.append(EpisodeRun(seed, k, result, compute_reward(result, TASK_REWARD), turns))
+        runs.append(EpisodeRun(seed, k, result, compute_reward(result, reward_cfg), turns))
     return runs
 
 
@@ -105,6 +122,8 @@ class CurriculumConfig(GRPOConfig):
     turns_per_episode: int = 0  # use every model turn, flights here are short
     levels: str = ",".join(str(k) for k in LEVELS)  # handover seconds, easiest first, 0 = all
     start_level: int = 0  # index into levels, to resume a curriculum from a saved adapter
+    crash_credit: float = TASK_REWARD.crash_credit  # crash score = credit * exp(-impact / scale)
+    crash_scale: float = TASK_REWARD.crash_scale  # m/s
 
 
 class CurriculumTrainer(Trainer):
@@ -116,6 +135,7 @@ class CurriculumTrainer(Trainer):
             raise ValueError(f"start_level {cfg.start_level} outside {self.levels}")
         self.level = cfg.start_level
         self._scripted: dict[int, list[Action]] = {}
+        self.reward_cfg = task_reward(cfg.crash_credit, cfg.crash_scale)
 
     def _pick_seeds(self, n: int) -> list[int]:
         """Training seeds where the scripted controller lands, so every start is landable."""
@@ -149,7 +169,7 @@ class CurriculumTrainer(Trainer):
                 (cfg.tier, s, start_prefix(self._scripted[s], k))
                 for s, k in zip(seeds, levels, strict=True)
             ]
-            runs = run_from_starts(self.generate, starts, cfg.group_size)
+            runs = run_from_starts(self.generate, starts, cfg.group_size, self.reward_cfg)
             t_roll = time.time() - t0
             samples, kept = build_samples(
                 runs, self.tokenizer, cfg.group_size, cfg.turns_per_episode, self.rng

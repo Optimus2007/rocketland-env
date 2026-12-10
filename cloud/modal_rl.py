@@ -239,13 +239,16 @@ def multiturn(init_run: str, steps: int = 30) -> None:
 @app.function(
     image=image,
     gpu="H100",
-    timeout=4 * 3600,  # hard stop, about $16 at most, so a hang can't eat the budget
+    timeout=5 * 3600,  # hard stop, about $20 at most, so a hang can't eat the budget
     volumes={"/out": vol, "/hf": hf_cache},
 )
-def curriculum(name: str = "R", train_args: str = "--time-budget-s 9000") -> None:
-    """Reverse curriculum multi turn GRPO (train/grpo_curriculum.py), starting from the
-    SFT adapter on Hugging Face (Qwen3-1.7B that copied the scripted pilot), then 50 easy
-    and 50 medium full flights."""
+def curriculum(
+    name: str = "R", train_args: str = "--time-budget-s 9000", init: str = "", flights: bool = True
+) -> None:
+    """Reverse curriculum multi turn GRPO (train/grpo_curriculum.py), then 50 easy and 50
+    medium full flights. Starts from the SFT adapter on Hugging Face (Qwen3-1.7B that
+    copied the scripted pilot), or from ``init``, an adapter folder on the volume such as
+    ``R2_init`` (put there with ``modal volume put``)."""
     from huggingface_hub import snapshot_download
 
     t_start = time.time()
@@ -255,7 +258,7 @@ def curriculum(name: str = "R", train_args: str = "--time-budget-s 9000") -> Non
     sft = snapshot_download(
         "kungfupanda12/rocketland-qwen3-1.7b", allow_patterns=["sft/*"], cache_dir="/hf/hub"
     )
-    init = f"{sft}/sft"
+    init = f"/out/{init}" if init else f"{sft}/sft"
     if not os.path.exists(f"{out}/train/adapter_final"):
         shutil.rmtree(f"{out}/train", ignore_errors=True)
         sh(
@@ -267,8 +270,10 @@ def curriculum(name: str = "R", train_args: str = "--time-budget-s 9000") -> Non
         )
         vol.commit()
     run = f"rl_curriculum_{name}"
-    if os.path.isdir(f"{out}/train/adapter_final") and not os.path.exists(
-        f"{out}/results/{run}.json"
+    if (
+        flights
+        and os.path.isdir(f"{out}/train/adapter_final")
+        and not os.path.exists(f"{out}/results/{run}.json")
     ):
         sh(
             f"python -m train.eval_local --model {MODEL} --adapter {out}/train/adapter_final "
@@ -289,9 +294,11 @@ def main(
     stage3_from: str = "",
     curriculum_name: str = "",
     curriculum_args: str = "--time-budget-s 9000",
+    curriculum_init: str = "",
+    curriculum_flights: bool = True,
 ) -> None:
     if curriculum_name:
-        curriculum.remote(curriculum_name, curriculum_args)
+        curriculum.remote(curriculum_name, curriculum_args, curriculum_init, curriculum_flights)
     elif stage3_from:
         multiturn.remote(stage3_from)
     else:
