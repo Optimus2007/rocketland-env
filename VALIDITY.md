@@ -19,6 +19,8 @@ This follows the ideas in the Agentic Benchmark Checklist ([Zhu et al. 2025](htt
 
 So read every landing rate next to this one, the way a prediction hit rate is read next to the constant speed guess. The Hall of Hacks table and every v1 results file show it on the same seeds (`no_steering_baseline`), with the difference and its 95% CI. A model that lands 40% of easy flights has shown it can slow down, not that it can steer. Medium and hard almost always need steering. `short`, the training tier, hardly tests it at all: every start is above the pad. The seeds are the same as before v1.0.
 
+**Use medium as the headline tier.** No steering lands about 0% there (1 of 200), so a landing rate clearly above that needs real steering, and the scripted controller shows the tier can be solved (98.5%).
+
 ## Outcome validity
 
 * **The landing check** is five strict limits at the moment of contact: vertical speed under 2 m/s, sideways speed under 1 m/s, within 10 m of the pad, tilt under 5°, spin under 10°/s. `test_success_thresholds` tests each limit just inside and just outside, in both directions.

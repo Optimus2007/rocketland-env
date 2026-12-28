@@ -4,13 +4,16 @@
 
 Writes results/results_table.md and replaces the block between
 <!-- results:start --> and <!-- results:end --> in README.md. Every number in the
-table comes from a committed results file.
+table comes from a committed results file, except the no steering landing rate, which is
+flown on the same seeds while the table is built.
 """
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
+
+from baselines.no_steering import no_steering_lands
 
 ROOT = Path(__file__).resolve().parents[1]
 START, END = "<!-- results:start -->", "<!-- results:end -->"
@@ -51,6 +54,8 @@ def load_results() -> list[dict]:
     for p in sorted((ROOT / "results").glob("*.json")):
         if p.name.startswith("."):
             continue  # macOS writes ._ files on exFAT drives
+        if p.name.startswith("rl_baseline_"):
+            continue  # 50 flight subsets of the m1 runs, reported in RESULTS.md
         d = json.loads(p.read_text())
         if "tiers" in d and d.get("seed_set", "eval") == "eval":
             out.append(d)
@@ -78,6 +83,12 @@ def _rows(results: list[dict], tier: str) -> list[dict]:
     return rows
 
 
+def _no_steering(d: dict, tier: str) -> str:
+    first, last = d["seeds"]
+    landed = [no_steering_lands(tier, seed) for seed in range(first, last + 1)]
+    return _pct(sum(landed) / len(landed))
+
+
 def _outcomes(s: dict) -> str:
     n = s["n_episodes"]
     parts = sorted(s["outcomes"].items(), key=lambda kv: -kv[1])
@@ -94,9 +105,10 @@ def build_simple_table(results: list[dict]) -> str:
         lines += [
             f"**{tier}**",
             "",
-            "| pilot | flights | landed % (95% CI) | what happened | predictions within tolerance "
+            "| pilot | flights | landed % (95% CI) | no steering, same flights % | what happened "
+            "| predictions within tolerance "
             '| same, for the "nothing changes" guess |',
-            "|---|---|---|---|---|---|",
+            "|---|---|---|---|---|---|---|",
         ]
         for d in rows:
             s = d["tiers"][tier]
@@ -108,6 +120,7 @@ def build_simple_table(results: list[dict]) -> str:
                         _label(d),
                         str(s["n_episodes"]),
                         _ci(s["success_rate"], s["success_rate_ci95"], pct=True),
+                        _no_steering(d, tier),
                         _outcomes(s),
                         "n/a" if hit is None else f"{_pct(hit)}%",
                         "n/a" if naive is None else f"{_pct(naive)}%",
@@ -129,10 +142,11 @@ def build_table(results: list[dict]) -> str:
         lines += [
             f"**{tier}**",
             "",
-            "| policy | episodes | success % (95% CI) | reward (95% CI) | landing | fuel "
+            "| policy | episodes | success % (95% CI) | no steering success % | reward (95% CI) "
+            "| landing | fuel "
             "| prediction | calibration | mean abs alt err (m) | mean abs vz err (m/s) "
             "| hit % | naive hit % | ECE | format errors % |",
-            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+            "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
         ]
         for d in rows:
             s = d["tiers"][tier]
@@ -145,6 +159,7 @@ def build_table(results: list[dict]) -> str:
                         _label(d),
                         str(s["n_episodes"]),
                         _ci(s["success_rate"], s["success_rate_ci95"], pct=True),
+                        _no_steering(d, tier),
                         _ci(s["reward"]["mean"], s["reward"]["ci95"]),
                         f"{rc['landing']['mean']:.3f}",
                         f"{rc['fuel']['mean']:.3f}",

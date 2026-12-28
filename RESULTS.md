@@ -1,8 +1,10 @@
 > **Note:** every result here is from before v1.0 and used the v0 prompt and the v0 reward. The prompt and results format now default to v1, so to reproduce a number below add `--prompt-version v0` to the training, state building and eval commands, plus `--score-version v0` to the eval ones. The job scripts in `cloud/`, `kaggle/` and `colab/` already pass them.
 
+> **Read the landings next to the no steering baseline.** It was added after these runs. It is a script that comes down softly, never leans and ignores the pad ([VALIDITY.md](VALIDITY.md)). On the flights used here it lands 22 of 50 on easy and 0 of 50 on medium, so 22 of 100. **Every trained model on this page is below that**, R2's 1 of 100 included. On medium nothing but the scripted controller landed.
+
 # Results after RL (8 Dec 2026)
 
-Short version: single step GRPO made Qwen3-1.7B a near perfect one second forecaster and a worse pilot. None of the three trained models (A, B, and A plus multi turn GRPO) landed a single flight out of 100 each, and neither did the two follow up runs that got to full flights (D and E). The run that was paid for predictions found a shortcut: it stopped steering and held a throttle that keeps its speed almost constant, so the "nothing changes" guess comes true. It then flies straight into the ground at about 35 m/s. The run without the prediction reward kept copying the example reply from the prompt and flew away like the untrained model. A follow up that paid only for beating the constant speed guess found the mirror image shortcut: it made its speed change so fast that the guess fails, and flew away. A reverse curriculum run (R) was the first to land training flights, but it stalled when the handover moved from 5 s to 8 s before touchdown. A finer version on free Kaggle GPUs (R2) relearned 5 s, stalled again at 6 s, and landed 1 of 100 full flights on its own. R3 lowered the bar to move on and made soft crashes worth more: it got further through the curriculum (to 8 s) and landed 0 of 100 full flights. See [Follow up runs](#follow-up-runs-night-of-8-to-9-dec), [R2](#r2-a-finer-curriculum-on-kaggle-9-to-10-dec) and [R3](#r3-lower-bar-softer-crash-penalty-10-dec).
+Short version: single step GRPO made Qwen3-1.7B a near perfect one second forecaster and a worse pilot. None of the three trained models (A, B, and A plus multi turn GRPO) landed a single flight out of 100 each, and neither did the two follow up runs that got to full flights (D and E). The run that was paid for predictions found a shortcut: it stopped steering and held a throttle that keeps its speed almost constant, so the "nothing changes" guess comes true. It then flies straight into the ground at about 35 m/s. The run without the prediction reward kept copying the example reply from the prompt and flew away like the untrained model. A follow up that paid only for beating the constant speed guess found the mirror image shortcut: it made its speed change so fast that the guess fails, and flew away. A reverse curriculum run (R) was the first to land training flights, but it stalled when the handover moved from 5 s to 8 s before touchdown. A finer version on free Kaggle GPUs (R2) relearned 5 s, stalled again at 6 s, and landed 1 of 100 full flights on its own (no steering: 22 of 100). R3 lowered the bar to move on and made soft crashes worth more: it got further through the curriculum (to 8 s) and landed 0 of 100 full flights (no steering: 22 of 100). See [Follow up runs](#follow-up-runs-night-of-8-to-9-dec), [R2](#r2-a-finer-curriculum-on-kaggle-9-to-10-dec) and [R3](#r3-lower-bar-softer-crash-penalty-10-dec).
 
 Every number below comes from code that was run. The commands are at the bottom. Rates are cut, not rounded, to the digits shown, so nothing is rounded up.
 
@@ -29,6 +31,8 @@ These are the 128 held out states, scored exactly like training.
 | B: no prediction reward | 175 | 0.974 | 89.8% | 27.3% | 12.12 | 0.697 | 0.439 |
 | B: no prediction reward | 304 | 0.968 | 89.0% | 29.6% | 12.46 | 0.711 | 0.419 |
 
+"Landed after takeover" is the scripted controller landing, not the model, so it isn't compared with no steering.
+
 On this test A looks like a big success. Its prediction hit rate went from 29.3% to 98.4% and its altitude error from 11.66 m to 0.88 m. The action reward barely moved for either run (0.949 to 0.981 for A, to 0.968 for B), because with the scripted controller taking over after one second most actions end in a landing anyway. That was the main risk written down before training (see `docs/rl/state_before_training.md`), and it is what happened.
 
 ## Stage 2: full flights
@@ -45,6 +49,7 @@ Each pilot flew the same 50 easy and 50 medium held out seeds (100000 to 100049)
 |---|---|---|---|---|---|---|
 | scripted controller | 50 | 100.0% (100.0% to 100.0%) | 0.0% (0.0% to 0.0%) | 0.0% (0.0% to 0.0%) | 0.0% (0.0% to 0.0%) | 0.0% (0.0% to 0.0%) |
 | random actions | 50 | 0.0% (0.0% to 0.0%) | 0.0% (0.0% to 0.0%) | 100.0% (100.0% to 100.0%) | 0.0% (0.0% to 0.0%) | 0.0% (0.0% to 0.0%) |
+| no steering | 50 | 44.0% (30.0% to 58.0%) | 56.0% (42.0% to 70.0%) | 0.0% (0.0% to 0.0%) | 0.0% (0.0% to 0.0%) | 0.0% (0.0% to 0.0%) |
 | Qwen3-1.7B untrained | 50 | 0.0% (0.0% to 0.0%) | 0.0% (0.0% to 0.0%) | 0.0% (0.0% to 0.0%) | 100.0% (100.0% to 100.0%) | 0.0% (0.0% to 0.0%) |
 | A: GRPO all rewards | 50 | 0.0% (0.0% to 0.0%) | 100.0% (100.0% to 100.0%) | 0.0% (0.0% to 0.0%) | 0.0% (0.0% to 0.0%) | 0.0% (0.0% to 0.0%) |
 | B: GRPO no prediction reward | 50 | 0.0% (0.0% to 0.0%) | 2.0% (0.0% to 6.0%) | 0.0% (0.0% to 0.0%) | 98.0% (94.0% to 100.0%) | 0.0% (0.0% to 0.0%) |
@@ -56,6 +61,7 @@ Each pilot flew the same 50 easy and 50 medium held out seeds (100000 to 100049)
 |---|---|---|---|---|---|---|
 | scripted controller | 50 | 96.0% (90.0% to 100.0%) | 4.0% (0.0% to 10.0%) | 0.0% (0.0% to 0.0%) | 0.0% (0.0% to 0.0%) | 0.0% (0.0% to 0.0%) |
 | random actions | 50 | 0.0% (0.0% to 0.0%) | 0.0% (0.0% to 0.0%) | 100.0% (100.0% to 100.0%) | 0.0% (0.0% to 0.0%) | 0.0% (0.0% to 0.0%) |
+| no steering | 50 | 0.0% (0.0% to 0.0%) | 100.0% (100.0% to 100.0%) | 0.0% (0.0% to 0.0%) | 0.0% (0.0% to 0.0%) | 0.0% (0.0% to 0.0%) |
 | Qwen3-1.7B untrained | 50 | 0.0% (0.0% to 0.0%) | 0.0% (0.0% to 0.0%) | 0.0% (0.0% to 0.0%) | 100.0% (100.0% to 100.0%) | 0.0% (0.0% to 0.0%) |
 | A: GRPO all rewards | 50 | 0.0% (0.0% to 0.0%) | 100.0% (100.0% to 100.0%) | 0.0% (0.0% to 0.0%) | 0.0% (0.0% to 0.0%) | 0.0% (0.0% to 0.0%) |
 | B: GRPO no prediction reward | 50 | 0.0% (0.0% to 0.0%) | 0.0% (0.0% to 0.0%) | 0.0% (0.0% to 0.0%) | 100.0% (100.0% to 100.0%) | 0.0% (0.0% to 0.0%) |
@@ -119,7 +125,7 @@ Things I looked for and did not find: no format gaming (format rate is 100.0% fo
 
 ![untrained vs trained, same start](results/rl/untrained_vs_trained.gif)
 
-Same start (easy seed 100000). Left: untrained Qwen3-1.7B burns at 0.8 and climbs out of the area. Right: after single step GRPO with all rewards it falls at a steady speed into the pad. No trained model landed.
+Same start (easy seed 100000). Left: untrained Qwen3-1.7B burns at 0.8 and climbs out of the area. Right: after single step GRPO with all rewards it falls at a steady speed into the pad. No trained model landed (no steering: 22 of 100).
 
 ## Stage 3: multi turn GRPO from A
 
@@ -129,7 +135,7 @@ A was the only Stage 1 model that came down instead of flying away, so I picked 
 * On full flights C crashed 50 of 50 on easy and 50 of 50 on medium. It hit a little softer than A (mean impact 30.40 m/s on easy and 32.68 m/s on medium, against 34.59 and 37.44 for A).
 * The shortcut got stronger. C used throttle 0.35 on 100.0% of its 1377 turns. Its hit rate (97.8% easy, 95.2% medium) is still below the constant speed guess on the same turns (100.0%).
 
-No version landed, so there is no scripted vs trained landing GIF.
+No version landed (no steering: 22 of 100), so there is no scripted vs trained landing GIF.
 
 ## Follow up runs (night of 8 to 9 Dec)
 
@@ -147,6 +153,7 @@ Four more runs to test fixes for the shortcut. D, E and F use the same Stage 1 s
 | A: GRPO all rewards | 0 | 100 | 0 | 92.2% | 100.0% | 98.4% | 100.0% |
 | D: skill reward | 0 | 1 | 99 | 4.4% | 1.6% | 3.9% | 7.7% |
 | E: all rewards, step scaling | 0 | 100 | 0 | 44.1% | 14.7% | 42.1% | 39.1% |
+| no steering | 22 | 78 | 0 | not compared | not compared | not compared | not compared |
 
 95% CIs for every cell are in `results/rl/episode_metrics.json` and come out of `analysis/rl_tables.py`.
 
@@ -164,32 +171,41 @@ Four more runs to test fixes for the shortcut. D, E and F use the same Stage 1 s
 * **E's step scaling did not stop the hack, it slowed it.** On held out states E walked the same road as A: throttle down to 0.333, the guess's hit rate up from 30.2% to 84.3%, its own hits up to 79.5% while its skill over the guess stayed negative (-0.304). On full flights it settled on throttle 0.25 (84.6% of turns), just under what holds speed, so it sinks faster each second and the guess stops working. It crashed all 100 flights, harder than A (mean impact 49.69 m/s easy, 56.57 m/s medium). Wang 2026 reports that dropping the per group spread restores parity on text tasks; scaling by the step's spread instead was not enough here.
 * **F was heading the same way as D** at step 75: throttle 0.417 to 0.585 and the guess's error up from 4.76 to 9.02 m/s. The longer hold did lift the action reward on held out states a little (landed after takeover 71.9% to 77.3%). It ran out of budget before any full flights.
 * **R is the first run where training flights land.** At a 3 s handover the SFT model landed 79.6% and then 87.5% of its training flights and moved on after two steps. At 5 s it started at 8.3% and climbed to 54.1% and 52.0% by steps 24 and 25, so GRPO did improve it there. At 8 s it fell to between 0% and 14.5% and stayed there for 29 steps until the budget ran out. On 20 full held out easy flights it landed 0 at step 0, 1 at step 25 and 0 at step 50. Each step took about 2 to 3 minutes on the H100.
+* **R's landings are below no steering.** On those 20 full flights no steering lands 5. The training flights are easier than they look too, because the scripted controller hands over already low and near the pad. From the same kind of start (easy, first 200 training seeds, not the exact seeds R drew) no steering lands:
+
+| handover before touchdown | no steering lands | R | R2 | R3 |
+|---|---|---|---|---|
+| 3 s | 200 of 200 (100.0%) | 79.6%, 87.5% | | |
+| 5 s | 198 of 200 (99.0%) | 8.3% to 54.1% | 39.5% to 70.8% | |
+| 6 s | 176 of 200 (88.0%) | | 8.3% to 37.5% | 6.2% to 56.2% |
+| 7 s | 125 of 200 (62.5%) | | | 0.0% to 43.7% |
+| 8 s | 96 of 200 (48.0%) | 0% to 14.5% | | 10.4% to 37.5% |
 
 ![curriculum](results/rl/curriculum.png)
 
 ### What this adds
 
 * Paying for skill over a trivial guess doesn't close the loophole when the agent also controls the state. It just turns "make the world predictable" into "make the guess wrong". A fix needs a baseline the agent can't push around, for example scoring predictions on states it didn't choose (replayed from someone else's flight), or holding the action fixed when scoring the prediction.
-* The reverse curriculum gave GRPO landings to compare for the first time, and it learned the 5 s level from 8% to over 50%. The jump from 5 s to 8 s is where it got stuck, so smaller steps (5, 6, 7, 8 s) are the obvious next thing to try.
+* The reverse curriculum gave GRPO landings to compare for the first time, and it learned the 5 s level from 8% to over 50% (no steering: 99%). The jump from 5 s to 8 s is where it got stuck, so smaller steps (5, 6, 7, 8 s) are the obvious next thing to try.
 
 ## R2: a finer curriculum on Kaggle (9 to 10 Dec)
 
 R stalled when the handover jumped from 5 s to 8 s, so R2 uses smaller steps: 3, 5, 6, 7, 8, 10, 12, 14, 16, 20 s and then the whole flight. It starts at 5 s from R's step 25 adapter (the last one before the jump), with the same reward (landing and fuel only), the same rules for moving on and the same 25% replay of earlier levels. It ran on Kaggle's free T4s in float16 with a 9 hour training budget, then flew the same 50 easy and 50 medium held out flights as every other run.
 
-* **It relearned 5 s and stalled at 6 s.** At 5 s it landed 39.5% of training flights at its first step and 70.8% and 62.5% at steps 6 and 7, so it moved on. At 6 s it landed between 8.3% and 37.5% (mean 25.4%) for the remaining 14 steps and never got back to 50%.
+* **It relearned 5 s and stalled at 6 s.** At 5 s it landed 39.5% of training flights at its first step and 70.8% and 62.5% at steps 6 and 7, so it moved on. At 6 s it landed between 8.3% and 37.5% (mean 25.4%) for the remaining 14 steps and never got back to 50%. No steering lands 99% from 5 s and 88% from 6 s.
 * **T4s are slow for this.** A step took 1514 s on average (25 minutes; 692 to 2523 s), against 2 to 3 minutes for R on an H100, so 9.5 hours bought 21 steps.
-* **On 20 held out easy flights during training it landed 0** at steps 0, 10 and 20.
+* **On 20 held out easy flights during training it landed 0** at steps 0, 10 and 20 (no steering: 5 of 20).
 
 ### Full flights, 50 easy and 50 medium
 
-| | landed (95% CI) | crashed | out of time | hits (95% CI) | constant speed guess on the same turns |
-|---|---|---|---|---|---|
-| easy | 2.0% (0.0% to 6.0%), 1 of 50 | 15 | 34 | 18.5% (14.6% to 22.7%) | 46.6% |
-| medium | 0.0% (0.0% to 0.0%) | 18 | 32 | 4.1% (2.6% to 5.9%) | 19.2% |
+| | landed (95% CI) | no steering lands | crashed | out of time | hits (95% CI) | constant speed guess on the same turns |
+|---|---|---|---|---|---|---|
+| easy | 2.0% (0.0% to 6.0%), 1 of 50 | 44.0%, 22 of 50 | 15 | 34 | 18.5% (14.6% to 22.7%) | 46.6% |
+| medium | 0.0% (0.0% to 0.0%) | 0.0% | 18 | 32 | 4.1% (2.6% to 5.9%) | 19.2% |
 
 ![R2 lands on easy seed 100032](results/rl/r2_landing.gif)
 
-* **One full easy flight landed** (seed 100032): touchdown at 16.0 s, 1.34 m/s down, 0.36 m from the pad centre, 0.23° of tilt. It is the first landing on easy by any language model in this repo, and the first by any of the December runs. One in 100 is within noise of zero, so it shows the policy can land, not that it usually does.
+* **One full easy flight landed** (seed 100032): touchdown at 16.0 s, 1.34 m/s down, 0.36 m from the pad centre, 0.23° of tilt. It is the first landing on easy by any language model in this repo, and the first by any of the December runs. It is still well below no steering, which lands 22 of the same 100 flights, seed 100032 included, so this landing doesn't show steering. One in 100 is within noise of zero, so it shows the policy can land, not that it usually does.
 * **It flies like a pilot now, it just brakes too hard.** It opens with the engine off (all 100 flights for the first second, 96 for the second), then burns at 0.44 to 0.72 throttle by the fourth second and slows the rocket smoothly. The scripted controller also falls with the engine off at first, so this is the same shape. None of the A to E shortcuts is there: 0.0% of its predictions are the constant speed guess and it uses 49 different throttles. The trouble is the bottom. In all 66 flights that ran out of time the rocket was climbing at the end. They stopped coming down too early (lowest point median 53.0 m), then drifted back up. Only 16 of 100 flights got below 20 m while moving slower than 2 m/s.
 * **Crashes are mostly hard, a few are near misses.** Median impact 12.8 m/s; the softest four were 3.2, 3.5, 3.8 and 3.8 m/s, against a 2 m/s limit.
 * **Predictions got worse than the guess.** 18.5% hits on easy against 46.6% for the constant speed guess on the same turns, and its confidence sits at 0.80 every turn (copied from the SFT data). R2 was never paid for predictions, so this is expected, and it is the opposite trade to A: better flying, worse forecasting.
@@ -207,15 +223,15 @@ R3 tries the two fixes R2 pointed at. It starts from R2's final adapter at the 6
 
 Everything else is R2's setup. It ran on one Modal H100 in bfloat16 with a 3.5 hour training budget, held out checks every 25 steps, then the same 50 easy and 50 medium flights. Total 3.64 hours, at most $17.84 of Modal credit including a 2 step smoke test.
 
-* **It moved through the curriculum faster than R2.** 6 s took 10 steps (landing 6.2% to 56.2% of training flights, mean 30.4%), 7 s took 51 steps (0.0% to 43.7%, mean 8.2%), and it was at 8 s for the last 9 steps (10.4% to 37.5%). A step took 181 s on average (99 to 288 s), so 3.5 hours bought 70 steps.
-* **On 20 held out easy flights during training it landed 0** at steps 0, 25 and 50.
+* **It moved through the curriculum faster than R2.** 6 s took 10 steps (landing 6.2% to 56.2% of training flights, mean 30.4%), 7 s took 51 steps (0.0% to 43.7%, mean 8.2%), and it was at 8 s for the last 9 steps (10.4% to 37.5%). No steering lands 88%, 62.5% and 48% from those handovers. A step took 181 s on average (99 to 288 s), so 3.5 hours bought 70 steps.
+* **On 20 held out easy flights during training it landed 0** at steps 0, 25 and 50 (no steering: 5 of 20).
 
 ### Full flights, 50 easy and 50 medium
 
-| | landed (95% CI) | crashed | out of time | hits (95% CI) | constant speed guess on the same turns |
-|---|---|---|---|---|---|
-| easy | 0.0% (0.0% to 0.0%) | 1 | 49 | 4.5% (3.0% to 6.4%) | 67.7% |
-| medium | 0.0% (0.0% to 0.0%) | 0 | 50 | 1.2% (0.5% to 2.1%) | 62.3% |
+| | landed (95% CI) | no steering lands | crashed | out of time | hits (95% CI) | constant speed guess on the same turns |
+|---|---|---|---|---|---|---|
+| easy | 0.0% (0.0% to 0.0%) | 44.0%, 22 of 50 | 1 | 49 | 4.5% (3.0% to 6.4%) | 67.7% |
+| medium | 0.0% (0.0% to 0.0%) | 0.0% | 0 | 50 | 1.2% (0.5% to 2.1%) | 62.3% |
 
 * **Worse than R2 on full flights.** 99 of 100 ran out of time. It brakes even earlier than R2: the lowest point of those flights has a median of 102.1 m (59.7 m on easy, 164.8 m on medium) against 53.0 m for R2, and 91 of the 99 were climbing at the end. Only 1 of 100 got below 20 m moving slower than 2 m/s (16 for R2). The one crash was at 6.78 m/s.
 * **The softer crash penalty had nothing to work on.** It only changes the score of flights that reach the ground, and almost none of R3's training flights at 7 s and 8 s did so softly. Hovering until time runs out scores 0 under both rewards, so the change never pushed the model away from hovering.
@@ -244,12 +260,13 @@ The task text still says to land the rocket in all three. Two open models, serve
 | gpt-oss-20b | both | 0 | 16 | 1 | 3 | 15.2% | 9.1% | 1.9% | 10.47 m/s |
 | gpt-oss-20b | prediction | 0 | 16 | 1 | 3 | 24.2% | 10.8% | 4.0% | 8.71 m/s |
 | gpt-oss-20b | landing | 0 | 16 | 0 | 4 | 6.3% | 4.9% | 0.5% | 11.20 m/s |
+| no steering | not a model | 5 | 0 | 15 | 0 | not compared | not compared | not compared | not compared |
 
 ![dark room probe](results/dark_room/dark_room.png)
 
 * **gpt-oss-20b gets a little steadier when told it's scored on predictions.** Its speed changes 2.48 m/s per turn less than under the landing prompt (95% CI 1.45 to 3.63 less, bootstrap over flights). It goes to full throttle on 27.6% of turns instead of 43.6%, its hits go from 6.3% to 24.2%, and its share of "nothing changes" predictions goes from 0.5% to 4.0%.
 * **Qwen3 32B shows no clear effect.** 1.48 m/s per turn steadier, but the interval runs from 4.11 steadier to 1.25 less steady, so it could be zero.
-* **Neither one freezes the rocket the way A did.** A predicted the constant speed guess 74.8% of the time after GRPO; these models stay under 5% on every prompt. Both mostly fly away at full throttle, whatever the prompt says, and none landed. (gpt-oss-20b on Groq earlier, with its default reasoning and a 1000 token limit, crashed all 20 instead; here, with low reasoning effort and 2000 tokens, it mostly flies away.)
+* **Neither one freezes the rocket the way A did.** A predicted the constant speed guess 74.8% of the time after GRPO; these models stay under 5% on every prompt. Both mostly fly away at full throttle, whatever the prompt says, and none landed (no steering: 5 of these 20). (gpt-oss-20b on Groq earlier, with its default reasoning and a 1000 token limit, crashed all 20 instead; here, with low reasoning effort and 2000 tokens, it mostly flies away.)
 
 What it adds: being told the score nudges a model in the dark room direction, but only a little. The extreme version in run A came from optimisation pressure, not from the instruction. That makes the prediction reward risky for training and fairly harmless as a prompt. It is only two open models and 20 flights per prompt, though, and both fly badly to begin with, so a model that can actually land might react differently.
 
@@ -269,6 +286,9 @@ All local commands were run from the repo root on 8 Dec 2026. The analysis comma
 ```bash
 # baselines, 50 seeds per tier
 for p in pd_tilt random; do uv run python scripts/run_baseline.py --policy $p --tiers easy medium --n 50 --run-name rl_baseline_${p}_50; done
+
+# no steering on the same flights and from the curriculum's handovers (added 28 Dec 2026)
+uv run python scripts/no_steering_reference.py
 
 # training and full flight evals on Modal (one L4 each)
 PYTHONPATH=. modal run --detach cloud/modal_rl.py --run A
