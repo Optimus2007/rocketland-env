@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: If you use RocketLand, please cite it as below.
+type: software
+title: RocketLand
+authors:
+  - family-names: Raj
+    given-names: Aditya
+version: 1.0.0
+date-released: "2026-12-28"
+license: MIT
+repository-code: https://github.com/Optimus2007/rocketland-env
+url: https://github.com/Optimus2007/rocketland-env
+# Fill in after the Zenodo release:
+# doi: 10.5281/zenodo.XXXXXXX

@@ -121,6 +121,7 @@ You need [uv](https://docs.astral.sh/uv/).
 git clone https://github.com/Optimus2007/rocketland-env && cd rocketland-env
 uv sync --all-extras
 uv run python scripts/run_baseline.py --policy pd_tilt --tiers easy   # the scripted controller, 200 flights
+uv run pytest                                                         # physics, scoring and the cheat suite
 ```
 
 Fly any model with an OpenAI compatible API. Groq and Google AI Studio both have free tiers that work:
@@ -132,6 +133,8 @@ uv run python -m baselines.eval_api \
     --api-key-env GEMINI_API_KEY --model gemini-flash-lite-latest --tier easy --n 20 --rpm 10
 uv run python -m analysis.make_tables     # adds it to the table below
 ```
+
+New runs use the v1 prompt and the v1 benchmark score, and every results file carries a short fingerprint of the setup it was made with. Everything below that was flown before v1.0 used v0 of both. To redo one of those, add `--prompt-version v0 --score-version v0`. What changed is in the [changelog](CHANGELOG.md).
 
 Every reply is cached in `runs/api_cache`, so a run that stops on a rate limit picks up where it left off. A local model on a Linux GPU works too, through vLLM (`pip install vllm` first):
 
@@ -164,7 +167,8 @@ The trained adapters are on [Hugging Face](https://huggingface.co/kungfupanda12/
 
 ```bash
 hf download kungfupanda12/rocketland-qwen3-1.7b --local-dir rocketland-lora
-uv run python -m train.eval_local --model Qwen/Qwen3-1.7B --adapter rocketland-lora --tiers short --n 100
+uv run python -m train.eval_local --model Qwen/Qwen3-1.7B --adapter rocketland-lora --tiers short --n 100 \
+    --prompt-version v0 --score-version v0   # the prompt these adapters were trained on
 ```
 
 ## How it works
@@ -215,9 +219,28 @@ Broken or missing JSON means the engine is off for that second. Only the last 6 
 
 `short` exists for training small models on a small GPU. Train seeds are 0 to 9999, eval seeds are 100000 to 100199 (`rocketland/eval_seeds.json`), and nothing was tuned on eval seeds.
 
-### Reward
+### Benchmark score
 
-Between 0 and 1, for RL training:
+The number to report for a model, between 0 and 1. Only how the flight ended counts:
+
+`score = (0.70 × landing + 0.10 × fuel) / 0.80`
+
+* `landing` is 1 for a landing and 0.3 × exp(−impact speed / 10) for a crash. Flying off or running out of time gets 0.
+* `fuel` is the fraction of fuel left, only if it landed.
+
+A landing is worth at least 0.875 and anything else at most 0.2625, so always read the score next to the landing rate. Predictions never count here. They get their own diagnostic next to the score: hit rate, the constant speed guess's hit rate on the same turns, the difference with a 95% CI, and calibration error (ECE). The code is [`rocketland/score.py`](rocketland/score.py), and what the benchmark does and doesn't measure is in [VALIDITY.md](VALIDITY.md).
+
+### Hall of Hacks
+
+My own training runs found two ways to collect reward without flying (A held its speed constant so the future was easy to predict, D did the opposite). So known cheats are now scripted policies in [`baselines/cheats.py`](baselines/cheats.py). They go through the same prompt and parser as a model, and the tests check that they score low. The full table is in [`results/hall_of_hacks.md`](results/hall_of_hacks.md), and you can rebuild it on a laptop in a few seconds with `uv run python scripts/hall_of_hacks.py`.
+
+Eight of the nine score under 0.01, against 0.95 for the scripted controller. **One is still open:** `ignore_pad` comes down softly and never steers. Crash credit only looks at impact speed, so on medium it scores 0.17 without landing once in 50 flights, and on easy it lands 22 of 50 because some flights start right above the pad.
+
+Found another one? Open an issue or a PR with a policy that scores well without really landing. If it works, you get credited in the table and I patch it.
+
+### Training reward (experimental)
+
+Between 0 and 1, for RL training. Not the benchmark score: it pays for predictions, and six of the nine cheats above earn more from it than random flying does.
 
 | part | weight | how it's scored |
 |---|---|---|
@@ -306,7 +329,7 @@ Hard tops out around half for any controller. To touch down you need less than 5
 
 ## Limitations
 
-2D only, simplified physics, text only (no images), one decision per second, and an autopilot that does the fine balancing in the default mode. The LLM samples so far are small and come from free API tiers. The eval set is 200 seeds per tier.
+The full list is in [VALIDITY.md](VALIDITY.md). In short: 2D only, simplified physics, text only (no images), one decision per second, and an autopilot that does the fine balancing in the default mode. The LLM samples so far are small and come from free API tiers. The eval set is 200 seeds per tier.
 
 ## What's next
 
@@ -322,6 +345,7 @@ Hard tops out around half for any controller. To touch down you need less than 5
   author = {Raj, Aditya},
   title = {RocketLand: an LLM as the flight computer of a landing rocket},
   year = {2026},
+  version = {1.0.0},
   url = {https://github.com/Optimus2007/rocketland-env}
 }
 ```
