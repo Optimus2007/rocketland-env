@@ -1,0 +1,118 @@
+{
+  "policy": "pd_tilt",
+  "prompt_version": "v1",
+  "score_version": "v1",
+  "config_fingerprint": "5ed9699ca91d",
+  "by_tier": {
+    "easy": {
+      "0.05": {
+        "flights": 200,
+        "landed": 200,
+        "stopped_landing": [],
+        "started_landing": [],
+        "mean_touchdown_speed": 0.9844764077705591,
+        "median_abs_speed_change": 0.0,
+        "p95_abs_speed_change": 0.0,
+        "max_abs_speed_change": 0.0
+      },
+      "0.025": {
+        "flights": 200,
+        "landed": 200,
+        "stopped_landing": [],
+        "started_landing": [],
+        "mean_touchdown_speed": 0.9842049929913108,
+        "median_abs_speed_change": 0.0009995048002878204,
+        "p95_abs_speed_change": 0.001987396043070221,
+        "max_abs_speed_change": 0.004731905087165811
+      },
+      "0.0125": {
+        "flights": 200,
+        "landed": 200,
+        "stopped_landing": [],
+        "started_landing": [],
+        "mean_touchdown_speed": 0.9841289420679042,
+        "median_abs_speed_change": 0.0014606227384407755,
+        "p95_abs_speed_change": 0.0027622360193559014,
+        "max_abs_speed_change": 0.004829253857946969
+      }
+    },
+    "medium": {
+      "0.05": {
+        "flights": 200,
+        "landed": 197,
+        "stopped_landing": [],
+        "started_landing": [],
+        "mean_touchdown_speed": 1.0618950694334033,
+        "median_abs_speed_change": 0.0,
+        "p95_abs_speed_change": 0.0,
+        "max_abs_speed_change": 0.0
+      },
+      "0.025": {
+        "flights": 200,
+        "landed": 196,
+        "stopped_landing": [
+          100011
+        ],
+        "started_landing": [],
+        "mean_touchdown_speed": 1.0604178208635744,
+        "median_abs_speed_change": 0.0030588587995885597,
+        "p95_abs_speed_change": 0.01832997882705903,
+        "max_abs_speed_change": 0.17147217286658112
+      },
+      "0.0125": {
+        "flights": 200,
+        "landed": 195,
+        "stopped_landing": [
+          100011,
+          100086
+        ],
+        "started_landing": [],
+        "mean_touchdown_speed": 1.0601961413278933,
+        "median_abs_speed_change": 0.004417319092761884,
+        "p95_abs_speed_change": 0.024883853758146408,
+        "max_abs_speed_change": 0.17646160328323002
+      }
+    },
+    "hard": {
+      "0.05": {
+        "flights": 200,
+        "landed": 101,
+        "stopped_landing": [],
+        "started_landing": [],
+        "mean_touchdown_speed": 1.9430350923398614,
+        "median_abs_speed_change": 0.0,
+        "p95_abs_speed_change": 0.0,
+        "max_abs_speed_change": 0.0
+      },
+      "0.025": {
+        "flights": 200,
+        "landed": 102,
+        "stopped_landing": [],
+        "started_landing": [
+          100063
+        ],
+        "mean_touchdown_speed": 1.9272602499121145,
+        "median_abs_speed_change": 0.018057032773102444,
+        "p95_abs_speed_change": 0.13071824291199707,
+        "max_abs_speed_change": 0.4898915830397077
+      },
+      "0.0125": {
+        "flights": 200,
+        "landed": 100,
+        "stopped_landing": [
+          100054,
+          100070,
+          100195
+        ],
+        "started_landing": [
+          100063,
+          100100
+        ],
+        "mean_touchdown_speed": 1.9283268298841107,
+        "median_abs_speed_change": 0.029368275554293333,
+        "p95_abs_speed_change": 0.1765227232023478,
+        "max_abs_speed_change": 0.8968891766939213
+      }
+    }
+  }
+}

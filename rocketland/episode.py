@@ -129,11 +129,12 @@ class EpisodeStepper:
         seed: int,
         cfg: SimConfig | None = None,
         logger: EpisodeLogger | None = None,
+        substeps: int = 1,
     ) -> None:
         self.cfg = cfg or SimConfig()
         self.tier = tier
         self.seed = seed
-        self.sim = RocketSim(self.cfg, tier, seed)
+        self.sim = RocketSim(self.cfg, tier, seed, substeps)
         self.state = self.sim.state()
         self.records: list[TurnRecord] = []
         self.logger = logger
@@ -215,8 +216,9 @@ def run_episode(
     seed: int,
     cfg: SimConfig | None = None,
     logger: EpisodeLogger | None = None,
+    substeps: int = 1,
 ) -> EpisodeResult:
-    stepper = EpisodeStepper(tier, seed, cfg=cfg, logger=logger)
+    stepper = EpisodeStepper(tier, seed, cfg=cfg, logger=logger, substeps=substeps)
     while not stepper.done:
         stepper.apply(policy(stepper.policy_input()))
     reward = None
