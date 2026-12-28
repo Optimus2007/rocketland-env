@@ -1,37 +1,27 @@
 // Everything inside the 3D canvas for one episode. Reads the shared clock every frame.
 
-import { Environment, Lightformer, OrbitControls } from "@react-three/drei";
+import { Environment, Lightformer } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Bloom, EffectComposer, ToneMapping, Vignette } from "@react-three/postprocessing";
-import { ToneMappingMode } from "postprocessing";
-import { useEffect, useMemo, useRef } from "react";
+import { Bloom, DepthOfField, EffectComposer, ToneMapping, Vignette } from "@react-three/postprocessing";
+import { type DepthOfFieldEffect, ToneMappingMode } from "postprocessing";
+import { useCallback, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { Line2 } from "three/examples/jsm/lines/Line2.js";
 import { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { clock } from "../lib/clock";
-import { type Episode, bounds, interval, sampleAt, turnIndexAt } from "../lib/replay";
-import { groundTexture, padTexture, softDot } from "../lib/textures";
-import { NOZZLE_Y, ROCKET_H, RocketBody, useRocketMaterials } from "./Rocket";
-
-export type CameraMode = "chase" | "side" | "pad" | "orbit";
+import type { Flight } from "../lib/pilots";
+import { type Quality, SETTINGS } from "../lib/quality";
+import { type Bounds, type Episode, bounds, interval, sampleAt, turnIndexAt } from "../lib/replay";
+import { badgeTexture, softDot } from "../lib/textures";
+import { driftAt, enginePower, rocketPose } from "../lib/track";
+import { type CameraMode, CameraRig } from "./CameraRig";
+import { Ground } from "./Ground";
+import { Plume } from "./Plume";
+import { CODE_NOZZLE, MODEL_NOZZLE, ROCKET_H, RocketBody } from "./Rocket";
+import { KEY_DIR, PALETTE, SUN_DIR } from "./palette";
 
 const DEG = Math.PI / 180;
-// low sun just above the horizon, behind and to the left
-const SUN_DIR = new THREE.Vector3(-0.75, 0.09, -0.65).normalize();
-// the light on the rocket comes from the camera's side, so we see it lit rather than as a
-// silhouette; the sunset behind still gives it a warm rim
-const KEY_DIR = new THREE.Vector3(-0.55, 0.42, 0.72).normalize();
-export const PALETTE = {
-  zenith: "#060a16",
-  mid: "#17213d",
-  horizon: "#c98457",
-  below: "#2a2320",
-  fog: "#3b302c",
-  hoop: "#59d0ff",
-  hit: "#3ddc84",
-  miss: "#ff5a5a",
-};
 
 // small deterministic random so effects look the same on every replay
 function rng(seed: number) {
@@ -42,29 +32,76 @@ function rng(seed: number) {
   };
 }
 
-export function Scene({ ep, camera }: { ep: Episode; camera: CameraMode }) {
+interface SceneProps {
+  /** one flight, or several from the same start in ghost mode */
+  flights: Flight[];
+  /** which of them the camera, rings and smoke belong to */
+  selected: number;
+  camera: CameraMode;
+  quality: Quality;
+}
+
+export function Scene({ flights, selected, camera, quality }: SceneProps) {
+  const q = SETTINGS[quality];
+  const ep = flights[selected].ep;
+  // the side view has to fit every flight on screen
+  const box = useMemo(() => flights.map((f) => bounds(f.ep)).reduce(union), [flights]);
   // seen from far away the real 16 m rocket is a speck, so the side view draws it bigger
-  const scale = useMemo(() => (camera === "side" ? Math.max(1, (bounds(ep).maxZ + 40) / 120) : 1), [ep, camera]);
+  const scale = camera === "side" ? Math.max(1, (box.maxZ + 40) / 120) : 1;
+  const [nozzle, setNozzle] = useState(CODE_NOZZLE);
+  const onReady = useCallback(() => setNozzle(MODEL_NOZZLE), []);
   return (
     <>
       <SkyDome />
       <fog attach="fog" args={[PALETTE.fog, 250, 7000]} />
-      <Lights ep={ep} />
-      <Ground padRadius={ep.padRadius} />
-      <Motes />
-      {(camera === "side" || camera === "orbit") && <Trail ep={ep} />}
-      <Flight ep={ep} scale={scale} />
+      <Lights ep={ep} shadows={q.shadows} />
+      <Ground ep={ep} nozzleY={nozzle.y} normals={q.normals} />
+      <Motes count={q.motes} />
+      {(camera === "side" || camera === "orbit") && flights.map((f) => <Trail key={f.slot} ep={f.ep} color={flights.length > 1 ? f.color : "#a9c2ec"} />)}
+      {flights.map((f, i) => (
+        <Rocket key={f.slot} flight={f} scale={scale} ghost={i !== selected} badge={flights.length > 1} nozzle={nozzle} onReady={onReady} />
+      ))}
+      {flights.map((f) => (
+        <Impact key={f.slot} ep={f.ep} />
+      ))}
+      <Plume ep={ep} kind="smoke" count={q.smoke} scale={scale} nozzleY={nozzle.y} />
+      <Plume ep={ep} kind="dust" count={q.dust} nozzleY={nozzle.y} />
       <Hoops ep={ep} scale={scale} />
       <Wind ep={ep} />
-      <GroundDust ep={ep} />
-      <Impact ep={ep} />
-      <CameraRig ep={ep} mode={camera} />
-      <EffectComposer multisampling={4}>
-        <Bloom mipmapBlur luminanceThreshold={1} luminanceSmoothing={0.25} intensity={0.85} radius={0.72} />
-        <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
-        <Vignette offset={0.3} darkness={0.55} />
-      </EffectComposer>
+      <CameraRig ep={ep} mode={camera} box={box} />
+      <Effects ep={ep} quality={quality} focus={camera === "cinematic"} />
     </>
+  );
+}
+
+const union = (a: Bounds, b: Bounds): Bounds => ({
+  minX: Math.min(a.minX, b.minX),
+  maxX: Math.max(a.maxX, b.maxX),
+  maxZ: Math.max(a.maxZ, b.maxZ),
+});
+
+/** Post processing. Low quality keeps only the tone mapping, so the colours still match. */
+function Effects({ ep, quality, focus }: { ep: Episode; quality: Quality; focus: boolean }) {
+  const q = SETTINGS[quality];
+  const target = useMemo(() => new THREE.Vector3(), []);
+  // held on the rocket, which is also the distance of the prediction rings
+  const dof = useCallback(
+    (e: DepthOfFieldEffect | null) => {
+      if (e) e.target = target;
+    },
+    [target],
+  );
+  useFrame(() => {
+    const p = rocketPose(ep, clock.time);
+    target.set(p.x, p.y + ROCKET_H * 0.45, 0);
+  });
+  const passes = [<ToneMapping key="tone" mode={ToneMappingMode.ACES_FILMIC} />, <Vignette key="vignette" offset={0.3} darkness={0.55} />];
+  if (q.bloom) passes.unshift(<Bloom key="bloom" mipmapBlur luminanceThreshold={1} luminanceSmoothing={0.25} intensity={0.85} radius={0.72} />);
+  if (q.bloom && focus) passes.unshift(<DepthOfField key="dof" ref={dof} worldFocusRange={70} bokehScale={2.2} resolutionScale={0.5} />);
+  return (
+    <EffectComposer key={`${quality}-${focus}`} multisampling={q.msaa}>
+      {passes}
+    </EffectComposer>
   );
 }
 
@@ -119,7 +156,7 @@ function SkyDome() {
   );
 }
 
-function Lights({ ep }: { ep: Episode }) {
+function Lights({ ep, shadows }: { ep: Episode; shadows: boolean }) {
   const sun = useRef<THREE.DirectionalLight>(null);
   const target = useMemo(() => new THREE.Object3D(), []);
   useFrame(() => {
@@ -147,7 +184,7 @@ function Lights({ ep }: { ep: Episode }) {
         target={target}
         color="#ffd2a8"
         intensity={2.4}
-        castShadow
+        castShadow={shadows}
         shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-45}
         shadow-camera-right={45}
@@ -159,42 +196,6 @@ function Lights({ ep }: { ep: Episode }) {
         shadow-normalBias={0.04}
       />
     </>
-  );
-}
-
-function Ground({ padRadius }: { padRadius: number }) {
-  const ground = useMemo(() => {
-    const t = groundTexture();
-    t.repeat.set(140, 140);
-    return t;
-  }, []);
-  const pad = useMemo(padTexture, []);
-  const lights = useMemo(() => [...Array(12)].map((_, i) => (i / 12) * Math.PI * 2), []);
-  // the texture's yellow ring sits at 92% of its radius; line it up with the pad edge
-  const padMesh = padRadius / 0.92;
-  return (
-    <group>
-      <mesh rotation-x={-Math.PI / 2} receiveShadow>
-        <planeGeometry args={[30000, 30000]} />
-        <meshStandardMaterial map={ground} color="#9a8a78" roughness={1} />
-      </mesh>
-      {/* concrete apron */}
-      <mesh rotation-x={-Math.PI / 2} position-y={0.02} receiveShadow>
-        <circleGeometry args={[padMesh * 3.2, 64]} />
-        <meshStandardMaterial color="#4d4a46" roughness={0.95} />
-      </mesh>
-      <mesh rotation-x={-Math.PI / 2} position-y={0.04} receiveShadow>
-        <circleGeometry args={[padMesh, 96]} />
-        <meshStandardMaterial map={pad} roughness={0.85} />
-      </mesh>
-      {/* edge lights, bright enough to bloom */}
-      {lights.map((a) => (
-        <mesh key={a} position={[Math.cos(a) * (padMesh + 1.6), 0.25, Math.sin(a) * (padMesh + 1.6)]}>
-          <sphereGeometry args={[0.22, 12, 8]} />
-          <meshBasicMaterial color={new THREE.Color("#ffb347").multiplyScalar(6)} toneMapped={false} />
-        </mesh>
-      ))}
-    </group>
   );
 }
 
@@ -250,11 +251,11 @@ function useParticles(n: number, color: string, blending: THREE.Blending = THREE
 }
 
 /** Faint specks hanging in the air, so you can feel the rocket moving past them. */
-function Motes() {
-  const p = useParticles(1400, "#9fb2d6");
+function Motes({ count }: { count: number }) {
+  const p = useParticles(count, "#9fb2d6");
   useMemo(() => {
     const r = rng(3);
-    for (let i = 0; i < 1400; i++) {
+    for (let i = 0; i < count; i++) {
       p.pos[i * 3] = (r() - 0.5) * 700;
       p.pos[i * 3 + 1] = 5 + r() * 2300;
       p.pos[i * 3 + 2] = -260 + r() * 300;
@@ -262,7 +263,7 @@ function Motes() {
       p.size[i] = 0.4 + r() * 0.8;
     }
     p.update();
-  }, [p]);
+  }, [p, count]);
   return <primitive object={p.points} />;
 }
 
@@ -324,12 +325,25 @@ function flameMaterial(core: string, edge: string, gain: number) {
   });
 }
 
-function Flight({ ep, scale }: { ep: Episode; scale: number }) {
+// stacked upwards on screen, so badges stay readable while the rockets overlap
+const BADGE_CENTER = [0, 1, 2, 3].map((i) => new THREE.Vector2(0.5, -i * 1.05));
+
+interface RocketProps {
+  flight: Flight;
+  scale: number;
+  ghost: boolean;
+  badge: boolean;
+  nozzle: { y: number; r: number };
+  onReady: () => void;
+}
+
+function Rocket({ flight, scale, ghost, badge, nozzle, onReady }: RocketProps) {
+  const ep = flight.ep;
+  const power = useRef(0);
   const rocket = useRef<THREE.Group>(null);
   const plume = useRef<THREE.Group>(null);
   const light = useRef<THREE.PointLight>(null);
   const glow = useRef<THREE.Sprite>(null);
-  const mats = useRocketMaterials();
   const cones = useMemo(() => ({ outer: hangingCone(0.62, 32), inner: hangingCone(0.3, 24) }), []);
   const fm = useMemo(
     () => ({ outer: flameMaterial("#ffd49a", "#ff6a1a", 2.2), inner: flameMaterial("#ffffff", "#9fd2ff", 3.5) }),
@@ -347,51 +361,62 @@ function Flight({ ep, scale }: { ep: Episode; scale: number }) {
     [],
   );
 
+  const badgeMat = useMemo(
+    () => new THREE.SpriteMaterial({ map: badgeTexture(flight.slot + 1, flight.color), sizeAttenuation: false, alphaTest: 0.5, fog: false }),
+    [flight.slot, flight.color],
+  );
+
   useFrame((state) => {
     const t = clock.time;
     const s = sampleAt(ep, t);
     const g = rocket.current;
     if (!g) return;
-    g.position.set(s.x, s.z, 0);
+    const pose = rocketPose(ep, t);
+    g.position.set(pose.x, pose.y, 0);
     g.scale.setScalar(scale);
-    // three.js turns counter clockwise for positive z, the sim leans right for positive theta
-    g.rotation.z = -s.theta;
+    g.rotation.z = pose.rotZ;
 
-    const on = s.throttle > 0.001 && t <= ep.duration && s.fuel > 0.01;
-    const power = on ? s.throttle : 0;
+    const p = enginePower(ep, t);
+    const on = p > 0;
+    power.current = p;
     const time = state.clock.elapsedTime;
     const flicker = 1 + 0.06 * Math.sin(time * 41) + 0.04 * Math.sin(time * 67);
     if (plume.current) {
       plume.current.visible = on;
       plume.current.rotation.z = -s.gimbal_deg * DEG;
-      const len = (4 + 16 * power) * flicker;
-      plume.current.children[0].scale.set(1 + 0.4 * power, len, 1 + 0.4 * power);
+      const len = (4 + 16 * p) * flicker;
+      plume.current.children[0].scale.set(1 + 0.4 * p, len, 1 + 0.4 * p);
       plume.current.children[1].scale.set(1, len * 0.45, 1);
     }
     for (const m of [fm.outer, fm.inner]) {
       m.uniforms.uTime.value = time;
-      m.uniforms.uPower.value = 0.35 + 0.65 * power;
+      m.uniforms.uPower.value = (0.35 + 0.65 * p) * (ghost ? 0.5 : 1);
     }
-    mats.bell.emissiveIntensity = power * 1.6;
-    if (light.current) light.current.intensity = power * 900 * flicker;
+    if (light.current) light.current.intensity = p * 900 * flicker;
     if (glow.current) {
       glow.current.visible = on;
-      glow.current.scale.setScalar((2.2 + 3 * power) * flicker);
+      glow.current.scale.setScalar((2.2 + 3 * p) * (ghost ? 0.6 : 1) * flicker);
     }
   });
 
   return (
     <group ref={rocket}>
-      <RocketBody mats={mats} />
-      <group ref={plume} position={[0, NOZZLE_Y, 0]}>
+      <RocketBody power={power} ghost={ghost ? flight.color : null} onReady={onReady} />
+      {badge && (
+        <sprite position={[0, ROCKET_H + 1.5, 0]} center={BADGE_CENTER[flight.slot]} scale={(ghost ? 0.03 : 0.042) / scale} material={badgeMat} renderOrder={20} />
+      )}
+      {/* the flame starts at the bell's exit and is as wide as the bell */}
+      <group ref={plume} position={[0, nozzle.y, 0]} scale={[nozzle.r / CODE_NOZZLE.r, 1, nozzle.r / CODE_NOZZLE.r]}>
         <mesh geometry={cones.outer} material={fm.outer} />
         <mesh geometry={cones.inner} material={fm.inner} />
       </group>
-      <sprite ref={glow} material={glowMat} position={[0, NOZZLE_Y - 0.6, 0]} />
-      <pointLight ref={light} color="#ff9b4a" distance={90} decay={2} position={[0, NOZZLE_Y - 3, 0]} />
+      <sprite ref={glow} material={glowMat} position={[0, nozzle.y - 0.6, 0]} />
+      <pointLight ref={light} color="#ff9b4a" distance={90} decay={2} position={[0, nozzle.y - 3, 0]} />
     </group>
   );
 }
+
+const HOOP_R = 3.8; // just clears the body and fins, the size itself means nothing
 
 /**
  * The prediction, drawn as a hoop the model hangs where it thinks the rocket will be one
@@ -400,12 +425,14 @@ function Flight({ ep, scale }: { ep: Episode; scale: number }) {
 function Hoops({ ep, scale }: { ep: Episode; scale: number }) {
   const pending = useRef<THREE.Mesh>(null);
   const done = useRef<THREE.Mesh>(null);
+  // these write depth, so the cinematic camera's focus blur leaves them sharp, and they
+  // draw after the smoke so it can't hide them
   const pm = useMemo(
-    () => new THREE.MeshBasicMaterial({ color: new THREE.Color(PALETTE.hoop).multiplyScalar(2.2), transparent: true, toneMapped: false, depthWrite: false }),
+    () => new THREE.MeshBasicMaterial({ color: new THREE.Color(PALETTE.hoop).multiplyScalar(2.2), transparent: true, toneMapped: false }),
     [],
   );
   const dm = useMemo(
-    () => new THREE.MeshBasicMaterial({ color: new THREE.Color(PALETTE.hit), transparent: true, toneMapped: false, depthWrite: false }),
+    () => new THREE.MeshBasicMaterial({ color: new THREE.Color(PALETTE.hit), transparent: true, toneMapped: false }),
     [],
   );
   const hit = useMemo(() => new THREE.Color(PALETTE.hit).multiplyScalar(2.5), []);
@@ -446,18 +473,18 @@ function Hoops({ ep, scale }: { ep: Episode; scale: number }) {
 
   return (
     <>
-      <mesh ref={pending} material={pm} rotation-x={Math.PI / 2} visible={false}>
-        <torusGeometry args={[3.0, 0.07, 10, 96]} />
+      <mesh ref={pending} material={pm} renderOrder={10} rotation-x={Math.PI / 2} visible={false}>
+        <torusGeometry args={[HOOP_R, 0.07, 10, 96]} />
       </mesh>
-      <mesh ref={done} material={dm} rotation-x={Math.PI / 2} visible={false}>
-        <torusGeometry args={[3.0, 0.1, 10, 96]} />
+      <mesh ref={done} material={dm} renderOrder={10} rotation-x={Math.PI / 2} visible={false}>
+        <torusGeometry args={[HOOP_R, 0.1, 10, 96]} />
       </mesh>
     </>
   );
 }
 
 /** The path flown over the last few seconds, fading out behind the rocket. */
-function Trail({ ep }: { ep: Episode }) {
+function Trail({ ep, color }: { ep: Episode; color: string }) {
   const SECONDS = 8;
   const line = useMemo(() => {
     const geom = new LineGeometry();
@@ -468,7 +495,7 @@ function Trail({ ep }: { ep: Episode }) {
     return l;
   }, []);
   const { size } = useThree();
-  const head = useMemo(() => new THREE.Color("#a9c2ec"), []);
+  const head = useMemo(() => new THREE.Color(color), [color]);
   const tail = useMemo(() => new THREE.Color(PALETTE.mid), []);
 
   useFrame(() => {
@@ -482,7 +509,7 @@ function Trail({ ep }: { ep: Episode }) {
     for (let k = 0; k <= n; k++) {
       const tk = t0 + ((t - t0) * k) / n;
       const s = sampleAt(ep, tk);
-      pos.push(s.x, s.z + NOZZLE_Y, 0);
+      pos.push(s.x, s.z + 1, 0);
       c.copy(tail).lerp(head, k / n);
       col.push(c.r, c.g, c.b);
     }
@@ -510,22 +537,9 @@ function Wind({ ep }: { ep: Episode }) {
     g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(N * 6), 3));
     return g;
   }, []);
-  // how far a speck carried by the wind has moved by each step
-  const drift = useMemo(() => {
-    const d = new Float64Array(ep.steps.length);
-    for (let i = 1; i < ep.steps.length; i++) {
-      const a = ep.steps[i - 1];
-      const b = ep.steps[i];
-      d[i] = d[i - 1] + 6 * ((a.wind + b.wind) / 2) * (b.t - a.t);
-    }
-    return d;
-  }, [ep]);
-
   useFrame(() => {
     const s = sampleAt(ep, clock.time);
-    let i = 0;
-    while (i < ep.steps.length - 1 && ep.steps[i + 1].t <= clock.time) i++;
-    const off = drift[i];
+    const off = driftAt(ep, clock.time);
     const len = 1 + Math.abs(s.wind) * 3;
     const dir = Math.sign(s.wind) || 1;
     const arr = geom.getAttribute("position") as THREE.BufferAttribute;
@@ -545,40 +559,6 @@ function Wind({ ep }: { ep: Episode }) {
       <lineBasicMaterial color="#c9d6f0" transparent opacity={0.22} depthWrite={false} />
     </lineSegments>
   );
-}
-
-/** Dust kicked up off the ground while the engine fires low over it. */
-function GroundDust({ ep }: { ep: Episode }) {
-  const N = 380;
-  const LIFE = 2.2;
-  const p = useParticles(N, "#b9a58c");
-  const seeds = useMemo(() => {
-    const r = rng(ep.header.seed + 1);
-    return [...Array(N)].map(() => ({ phase: r(), ang: r() * Math.PI * 2, speed: 0.5 + r(), lift: r(), size: 2 + r() * 4 }));
-  }, [ep]);
-  useFrame(() => {
-    const t = clock.time;
-    for (let k = 0; k < N; k++) {
-      const q = seeds[k];
-      const age = (((t / LIFE + q.phase) % 1) + 1) % 1 * LIFE;
-      const born = t - age;
-      p.alpha[k] = 0;
-      if (born < 0 || born > ep.duration) continue;
-      const s = sampleAt(ep, born);
-      const height = s.z;
-      if (s.throttle < 0.05 || height > 30) continue;
-      const strength = s.throttle * (1 - height / 30);
-      const v = (10 + 14 * q.speed) * strength;
-      const k1 = 1 - Math.exp(-age * 1.4);
-      p.pos[k * 3] = s.x + Math.cos(q.ang) * v * k1;
-      p.pos[k * 3 + 1] = 0.6 + q.lift * 4 * k1;
-      p.pos[k * 3 + 2] = Math.sin(q.ang) * v * k1;
-      p.size[k] = q.size * (1 + 2.5 * k1);
-      p.alpha[k] = 0.35 * strength * (1 - age / LIFE);
-    }
-    p.update();
-  });
-  return <primitive object={p.points} />;
 }
 
 /** What happens when it meets the ground: a puff for a landing, a fireball and a burst for a crash. */
@@ -610,16 +590,17 @@ function Impact({ ep }: { ep: Episode }) {
   useFrame(() => {
     const age = clock.time - t0;
     const live = touches && age > 0 && age < 4;
+    dust.points.visible = live;
+    if (fire.current) fire.current.visible = false;
+    if (!live) return;
     for (let i = 0; i < N; i++) {
       const d = dirs[i];
-      dust.alpha[i] = 0;
-      if (!live) continue;
       const k = 1 - Math.exp(-age * 1.5);
       dust.pos[i * 3] = x0 + Math.cos(d.ang) * d.sp * k;
       dust.pos[i * 3 + 1] = 0.4 + d.up * k * (1.3 - k);
       dust.pos[i * 3 + 2] = Math.sin(d.ang) * d.sp * k;
       dust.size[i] = d.size * (1 + 2 * k);
-      dust.alpha[i] = 0.45 * (1 - age / 4);
+      dust.alpha[i] = (crash ? 0.45 : 0.16) * (1 - age / 4); // a soft landing shouldn't hide the rocket
     }
     dust.update();
     if (fire.current) {
@@ -639,93 +620,4 @@ function Impact({ ep }: { ep: Episode }) {
       <sprite ref={fire} material={fireMat} visible={false} />
     </>
   );
-}
-
-function CameraRig({ ep, mode }: { ep: Episode; mode: CameraMode }) {
-  const { camera, size } = useThree();
-  const look = useRef(new THREE.Vector3());
-  const controls = useRef<React.ComponentRef<typeof OrbitControls>>(null);
-  const lastRocket = useRef(new THREE.Vector3());
-  const box = useMemo(() => bounds(ep), [ep]);
-  const crashT = ep.result?.outcome === "crash" ? (ep.result.touchdown?.t ?? ep.duration) : null;
-
-  // jump instead of gliding when the mode or episode changes, or when scrubbing
-  const snap = useRef(true);
-  const lastT = useRef(0);
-  useEffect(() => {
-    snap.current = true;
-  }, [mode, ep]);
-
-  useFrame((_, delta) => {
-    const cam = camera as THREE.PerspectiveCamera;
-    const s = sampleAt(ep, clock.time);
-    if (Math.abs(clock.time - lastT.current) > 0.5) snap.current = true;
-    lastT.current = clock.time;
-    const rocket = new THREE.Vector3(s.x, s.z + ROCKET_H * 0.45, 0);
-    const k = snap.current ? 1 : 1 - Math.exp(-delta * 3);
-
-    if (mode === "orbit") {
-      const c = controls.current;
-      if (c) {
-        const move = rocket.clone().sub(lastRocket.current);
-        if (snap.current) {
-          cam.position.copy(rocket).add(new THREE.Vector3(35, 8, 55));
-          c.target.copy(rocket);
-        } else {
-          cam.position.add(move);
-          c.target.add(move);
-        }
-        c.update();
-      }
-      lastRocket.current.copy(rocket);
-      snap.current = false;
-      return;
-    }
-
-    const want = new THREE.Vector3();
-    let fov = 38;
-    if (mode === "chase") {
-      // a little below and to the side, so the sky is behind the rocket high up and the
-      // pad comes into view near the ground
-      want.set(s.x + 22, Math.max(3, s.z + 4), 58);
-      look.current.lerp(rocket, k);
-    } else if (mode === "side") {
-      // whole flight in frame, like the GIFs
-      // generous margins so the rocket stays clear of the telemetry tile and captions
-      const w = (box.maxX - box.minX + 60) * 1.5;
-      const h = (box.maxZ + 60) * 1.45;
-      const aspect = size.width / size.height;
-      fov = 40;
-      const half = (fov * DEG) / 2;
-      const dist = Math.max(h / 2 / Math.tan(half), w / 2 / Math.tan(half) / aspect) * 1.05;
-      const cx = (box.minX + box.maxX) / 2;
-      want.set(cx, h * 0.4, dist);
-      look.current.set(cx, h * 0.4, 0);
-    } else {
-      // from beside the pad, zooming like a tracking camera
-      want.set(ep.padRadius * 3, 1.8, 30);
-      look.current.lerp(rocket, k);
-      const dist = want.distanceTo(rocket);
-      fov = Math.min(50, Math.max(4, 2 * Math.atan(18 / dist) / DEG));
-    }
-    if (snap.current || mode === "side") cam.position.copy(want);
-    else cam.position.lerp(want, k);
-
-    if (crashT !== null) {
-      const age = clock.time - crashT;
-      if (age > 0 && age < 0.7) {
-        const amp = 1.2 * (1 - age / 0.7);
-        cam.position.x += (Math.random() - 0.5) * amp;
-        cam.position.y += (Math.random() - 0.5) * amp;
-      }
-    }
-    if (Math.abs(cam.fov - fov) > 0.01) {
-      cam.fov = snap.current ? fov : cam.fov + (fov - cam.fov) * k;
-      cam.updateProjectionMatrix();
-    }
-    cam.lookAt(look.current);
-    snap.current = false;
-  });
-
-  return mode === "orbit" ? <OrbitControls ref={controls} makeDefault enableDamping={false} /> : null;
 }

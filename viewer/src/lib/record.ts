@@ -1,6 +1,7 @@
 // Recording mode. HTML overlays aren't part of a WebGL canvas, so for video we draw the
 // 3D frame and a 2D version of the HUD into one canvas and record that canvas.
 
+import { type Flight, pilotStatus } from "./pilots";
 import { type Episode, interval, outcomeLabel, sampleAt, turnIndexAt } from "./replay";
 import { actionSummary, pilotName, tail, thought, typedLength } from "./text";
 
@@ -265,6 +266,42 @@ export function drawPanel(ctx: CanvasRenderingContext2D, ep: Episode, t: number,
     ctx.fillText(facts, r.x + r.w / 2, cy + 80 * u);
     ctx.textAlign = "left";
   }
+  ctx.restore();
+}
+
+/** Who is who in ghost mode, under the telemetry tile. */
+export function drawLegend(ctx: CanvasRenderingContext2D, flights: Flight[], selected: number, t: number, r: PanelRect) {
+  const u = Math.min(r.w / 430, r.h / 520);
+  const w = 210 * u;
+  const row = 22 * u;
+  const x = r.x + r.w - w - 16 * u;
+  const y = r.y + 144 * u;
+  ctx.save();
+  ctx.fillStyle = C.glass;
+  box(ctx, x, y, w, row * flights.length + 10 * u, 10 * u);
+  ctx.textBaseline = "middle";
+  flights.forEach((f, i) => {
+    const cy = y + 5 * u + row * (i + 0.5);
+    const on = f.slot === selected;
+    ctx.fillStyle = f.color;
+    ctx.beginPath();
+    ctx.arc(x + 16 * u, cy, 7 * u, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#10131a";
+    ctx.textAlign = "center";
+    ctx.font = `700 ${10 * u}px ${FONT}`;
+    ctx.fillText(String(f.slot + 1), x + 16 * u, cy + 0.5 * u);
+    ctx.fillStyle = on ? C.text : C.muted;
+    ctx.font = `${on ? 650 : 500} ${11 * u}px ${FONT}`;
+    ctx.textAlign = "right";
+    const status = pilotStatus(f.ep, t);
+    ctx.fillText(status, x + w - 10 * u, cy);
+    const room = w - 46 * u - ctx.measureText(status).width;
+    let name = f.label;
+    while (name.length > 4 && ctx.measureText(name).width > room) name = `${name.slice(0, -2).trimEnd()}…`;
+    ctx.textAlign = "left";
+    ctx.fillText(name, x + 28 * u, cy);
+  });
   ctx.restore();
 }
 

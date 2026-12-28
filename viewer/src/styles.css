@@ -228,7 +228,7 @@ main.split {
 }
 
 .sub {
-  color: var(--muted);
+  color: #c6ccd8;
   margin-top: 3px;
   font-size: 12px;
   letter-spacing: 0.04em;
@@ -429,6 +429,16 @@ main.split {
 
 .verdict.miss {
   color: var(--miss);
+}
+
+/* a dark backing, so the prediction reads over sunset, smoke and dust alike */
+.tapelabel:not(:empty),
+.verdict {
+  align-self: flex-start;
+  margin-left: 24px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(5, 7, 12, 0.55);
 }
 
 /* captions */
@@ -653,4 +663,206 @@ main.split {
 .overlay.compact .endcard {
   top: auto;
   bottom: 96px;
+}
+
+/* ghost mode legend, under the telemetry tile */
+
+.legend {
+  position: absolute;
+  top: 232px;
+  right: 16px;
+  width: 248px;
+  padding: 6px;
+  background: rgba(8, 11, 18, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 12px;
+  backdrop-filter: blur(8px);
+  font-size: 12px;
+}
+
+.legend .row {
+  display: flex;
+  align-items: center;
+}
+
+.legend button {
+  background: none;
+  border: none;
+  padding: 5px 6px;
+}
+
+.legend .pick {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  color: #b9c0cd;
+}
+
+.legend .row.on {
+  background: rgba(255, 255, 255, 0.09);
+  border-radius: 7px;
+}
+
+.legend .row.on .pick {
+  color: var(--text);
+  font-weight: 650;
+}
+
+.legend .num {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #10131a;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.legend .num.off {
+  background: none;
+  border: 1px dashed var(--faint);
+}
+
+.legend .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+
+.legend .state {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.legend .swap {
+  color: var(--muted);
+  width: 26px;
+}
+
+/* phones */
+
+@media (max-width: 640px) {
+  header,
+  footer {
+    gap: 6px;
+    padding: 6px 8px;
+  }
+
+  .pickers select {
+    max-width: 150px;
+  }
+
+  .seg button {
+    padding: 6px 8px;
+  }
+
+  .overlay .title {
+    top: 10px;
+    left: 12px;
+    max-width: calc(100% - 200px);
+  }
+
+  .overlay .pilot {
+    font-size: 15px;
+  }
+
+  .overlay .tile {
+    top: 8px;
+    right: 8px;
+    width: 176px;
+    padding: 8px 10px 6px;
+  }
+
+  .overlay .big b {
+    font-size: 21px;
+  }
+
+  .overlay .small {
+    display: none;
+  }
+
+  .overlay .tape {
+    left: 2px;
+    transform: translateY(-50%) scale(0.8);
+    transform-origin: left center;
+  }
+
+  .overlay .caption,
+  .overlay.compact .caption {
+    width: calc(100% - 20px);
+    bottom: 8px;
+  }
+
+  .overlay .words {
+    font-size: 13.5px;
+  }
+
+  .overlay.compact .tile {
+    width: 150px;
+  }
+
+  .overlay.compact .big b {
+    font-size: 18px;
+  }
+
+  .overlay.compact .meter {
+    gap: 5px;
+    font-size: 10.5px;
+  }
+
+  .overlay.compact .meter span {
+    width: 46px;
+  }
+
+  .overlay.compact .meter b {
+    width: 34px;
+  }
+
+  /* half height panels: lift the tape clear of the caption */
+  .overlay.compact .tape {
+    top: 42%;
+    transform: translateY(-50%) scale(0.62);
+  }
+
+  .overlay .endcard .reward {
+    display: none;
+  }
+
+  .overlay:not(.compact) .endcard {
+    top: 156px;
+  }
+
+  .panel:has(.legend) .overlay:not(.compact) .endcard {
+    top: 296px;
+  }
+
+  .overlay .endcard {
+    min-width: 0;
+    width: calc(100% - 24px);
+    padding: 10px 14px;
+  }
+
+  .overlay .outcome {
+    font-size: 24px;
+  }
+
+  .legend {
+    top: 150px;
+    right: 8px;
+    width: 176px;
+    font-size: 11px;
+  }
+
+  .legend .row.spare {
+    display: none;
+  }
 }

@@ -1,19 +1,41 @@
-// The rocket, built in code from a turned (lathe) profile so there are no model files.
-// Origin is the bottom of the legs, which is the point the sim calls z.
+// The rocket: a small glTF lander, or a version built in code when the model can't load.
+// Origin is the bottom of the legs, which is the point the sim calls z. Both are 16.2 m
+// tall, so switching between them changes how it looks and not where it is.
 
-import { useMemo } from "react";
+import { useGLTF } from "@react-three/drei";
+import { useFrame } from "@react-three/fiber";
+import { Component, type ReactNode, type RefObject, Suspense, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 
-export const BODY_R = 0.9;
+const BODY_R = 0.9;
 const FOOT_Y = 0;
 const SKIRT_Y = 1.3; // bottom of the body
 const BODY_TOP = 12.6;
 const NOSE_TOP = 16.2;
 export const ROCKET_H = NOSE_TOP;
-export const NOZZLE_Y = SKIRT_Y - 0.75; // exit of the engine bell
+const BELL_Y = SKIRT_Y - 0.75;
+
+export interface Nozzle {
+  y: number; // height of the bell's exit above the feet
+  r: number; // its radius
+}
+export const CODE_NOZZLE: Nozzle = { y: BELL_Y, r: 0.58 };
+export const MODEL_NOZZLE: Nozzle = { y: 1.0, r: 1.0 }; // measured from rocket.glb
+const MODEL = "models/rocket.glb";
 
 const PAINT = new THREE.Color("#e9e7e1");
 const SOOT = new THREE.Color("#3b342d");
+
+/** See-through and tinted, and always losing to the selected rocket where they overlap. */
+function makeGhost(m: THREE.MeshStandardMaterial, color: string) {
+  m.transparent = true;
+  m.opacity = 0.42;
+  m.color.lerp(new THREE.Color(color), 0.6);
+  if (m.emissiveIntensity === 1) m.emissive.set(color).multiplyScalar(0.12);
+  m.polygonOffset = true;
+  m.polygonOffsetFactor = 1;
+  m.polygonOffsetUnits = 4;
+}
 
 /** Body outline as (radius, height) pairs, bottom to top. */
 function bodyProfile(): THREE.Vector2[] {
@@ -57,7 +79,7 @@ function bellGeometry() {
     new THREE.Vector2(0.28, SKIRT_Y + 0.05),
     new THREE.Vector2(0.32, SKIRT_Y - 0.2),
     new THREE.Vector2(0.45, SKIRT_Y - 0.5),
-    new THREE.Vector2(0.58, NOZZLE_Y),
+    new THREE.Vector2(0.58, BELL_Y),
   ];
   return new THREE.LatheGeometry(p, 32);
 }
@@ -76,16 +98,16 @@ function Strut({ a, b, r, material }: { a: THREE.Vector3; b: THREE.Vector3; r: n
   );
 }
 
-export interface RocketMaterials {
-  body: THREE.Material;
-  band: THREE.Material;
-  metal: THREE.Material;
+interface RocketMaterials {
+  body: THREE.MeshStandardMaterial;
+  band: THREE.MeshStandardMaterial;
+  metal: THREE.MeshStandardMaterial;
   bell: THREE.MeshStandardMaterial;
 }
 
-export function useRocketMaterials(): RocketMaterials {
-  return useMemo(
-    () => ({
+function useRocketMaterials(ghost: string | null): RocketMaterials {
+  return useMemo(() => {
+    const m = {
       body: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.05, envMapIntensity: 1.1 }),
       band: new THREE.MeshStandardMaterial({ color: "#16181c", roughness: 0.55, metalness: 0.2 }),
       metal: new THREE.MeshStandardMaterial({ color: "#6d7178", roughness: 0.35, metalness: 0.85 }),
@@ -98,9 +120,10 @@ export function useRocketMaterials(): RocketMaterials {
         emissiveIntensity: 0,
         side: THREE.DoubleSide,
       }),
-    }),
-    [],
-  );
+    };
+    if (ghost) for (const x of Object.values(m)) makeGhost(x, ghost);
+    return m;
+  }, [ghost]);
 }
 
 // legs are fixed geometry, so work out the points once
@@ -114,7 +137,12 @@ const LEGS = [0, 1, 2, 3].map((i) => {
   return { a, top, foot, brace, mid, pad: foot.clone().setY(FOOT_Y + 0.1) };
 });
 
-export function RocketBody({ mats }: { mats: RocketMaterials }) {
+/** Drawn while the model loads, and kept if it never does. */
+function CodeRocket({ power, ghost }: BodyProps) {
+  const mats = useRocketMaterials(ghost);
+  useFrame(() => {
+    mats.bell.emissiveIntensity = power.current * 1.6;
+  });
   const body = useMemo(bodyGeometry, []);
   const bell = useMemo(bellGeometry, []);
   const fins = [0, 1, 2, 3].map((i) => (i * Math.PI) / 2);
@@ -164,5 +192,71 @@ export function RocketBody({ mats }: { mats: RocketMaterials }) {
         </group>
       ))}
     </group>
+  );
+}
+
+interface BodyProps {
+  /** engine power this frame, 0 to 1 */
+  power: RefObject<number>;
+  /** pilot colour when this rocket is a ghost, null for the solid one */
+  ghost: string | null;
+}
+
+function ModelRocket({ power, ghost, onReady }: BodyProps & { onReady: () => void }) {
+  const { scene } = useGLTF(MODEL, false, true); // meshopt, whose decoder is in the bundle
+  const hot = useRef<THREE.MeshBasicMaterial>(null);
+  const body = useMemo(() => {
+    const copy = scene.clone(true);
+    copy.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const m = (mesh.material as THREE.MeshStandardMaterial).clone();
+      // the paint is dark for a dusk scene, so lift it and let the sky reflect in it
+      m.color.setScalar(1.9);
+      m.metalness = 0.5;
+      m.envMapIntensity = 1.6;
+      if (ghost) makeGhost(m, ghost);
+      mesh.material = m;
+      mesh.castShadow = !ghost;
+    });
+    return copy;
+  }, [scene, ghost]);
+  useEffect(onReady, [onReady]);
+  useFrame(() => {
+    hot.current?.color.set("#ff8a3a").multiplyScalar(power.current * 5);
+  });
+  return (
+    <group>
+      <primitive object={body} />
+      {/* the inside of the bell, lit when the engine runs */}
+      <mesh position-y={MODEL_NOZZLE.y + 0.06} rotation-x={Math.PI / 2}>
+        <circleGeometry args={[MODEL_NOZZLE.r * 0.88, 24]} />
+        <meshBasicMaterial ref={hot} color="black" blending={THREE.AdditiveBlending} transparent depthWrite={false} />
+      </mesh>
+    </group>
+  );
+}
+
+class Fallback extends Component<{ to: ReactNode; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  componentDidCatch(e: unknown) {
+    console.warn("rocket model didn't load, using the built in one", e);
+  }
+  render() {
+    return this.state.failed ? this.props.to : this.props.children;
+  }
+}
+
+export function RocketBody({ onReady, ...body }: BodyProps & { onReady: () => void }) {
+  const code = <CodeRocket {...body} />;
+  return (
+    <Fallback to={code}>
+      <Suspense fallback={code}>
+        <ModelRocket {...body} onReady={onReady} />
+      </Suspense>
+    </Fallback>
   );
 }
