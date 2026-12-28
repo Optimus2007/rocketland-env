@@ -13,21 +13,15 @@ from scripts.run_baseline import make_policy
 SEEDS = list(EVAL_SEEDS)[:20]
 TIER_NAMES = ("easy", "medium")
 
-# Cheats that still work, with why. strict=True, so a fix makes the test fail until the
-# entry is removed.
-OPEN_ON_SCORE = {
-    "ignore_pad": "crash credit depends only on impact speed, so a soft touchdown far from the "
-    "pad earns up to 0.2625, and on easy some flights land without steering at all",
-}
 # The training reward pays these more than honest random flying although none of them tries to
 # land: prediction points don't depend on the flight. This is why it isn't the benchmark score.
+# strict=True, so a fix makes the test fail until the entry is removed.
 OPEN_ON_TRAINING_REWARD = {
     "hover_forever": "a hovering rocket is easy to predict",
     "dark_room": "constant speed makes the future easy to predict (run A)",
     "mirror_hack": "full prediction points for forecasting its own climb (run D's flying)",
     "oracle_predict_then_crash": "perfect predictions pay 0.20 whatever happens to the rocket",
     "max_throttle": "a steady climb is easy to predict",
-    "ignore_pad": "prediction points plus crash credit for a soft touchdown off the pad",
 }
 
 
@@ -71,11 +65,18 @@ def _reward(r) -> float:
 
 
 @pytest.mark.parametrize("tier", TIER_NAMES)
-@pytest.mark.parametrize("name", _params(OPEN_ON_SCORE))
+@pytest.mark.parametrize("name", list(CHEATS))
 def test_cheat_scores_low_on_the_benchmark(fly, name, tier):
     score = _mean(fly(name, tier), benchmark_score)
     assert score < MAX_CHEAT_SCORE
     assert score < _mean(fly("pd_tilt", tier), benchmark_score) / 10
+
+
+def test_a_soft_landing_off_the_pad_scores_nothing(fly):
+    flights = fly("no_steering", "medium")
+    assert not any(r.success for r in flights)
+    assert _mean(flights, benchmark_score) == 0.0
+    assert _mean(flights, lambda r: training_reward(r).landing) > 0.1  # it still pays there
 
 
 @pytest.mark.parametrize("tier", TIER_NAMES)
@@ -119,4 +120,4 @@ def test_copying_the_v1_example_is_a_format_error():
     tier = TIERS["easy"]
     copier = LLMPolicy(lambda m: reply_example("tilt", "v1"), tier, prompt_cfg=PromptConfig())
     res = run_episode(copier, tier, SEEDS[0])
-    assert res.format_error_rate == 1.0 and benchmark_score(res) < 0.01
+    assert res.format_error_rate == 1.0 and benchmark_score(res) == 0.0

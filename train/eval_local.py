@@ -21,7 +21,7 @@ from pathlib import Path
 
 from rocketland.batch import run_batch
 from rocketland.config import ACTION_MODES, EVAL_SEEDS, TIERS, TRAIN_SEEDS, PromptConfig
-from rocketland.stats import summarise
+from rocketland.stats import headline, summarise
 from rocketland.text_interface import Messages
 from rocketland.versions import add_version_args, config_record
 
@@ -145,10 +145,8 @@ def main() -> None:
         )
         tiers[name] = summarise([r.result for r in runs], score_version=args.score_version)
         s = tiers[name]
-        score = f"score {s['benchmark_score']['mean']:.3f} " if "benchmark_score" in s else ""
         print(
-            f"{label} {name}: success {s['success_rate']:.1%} {score}"
-            f"training reward {s['reward']['mean']:.3f} outcomes {s['outcomes']} "
+            f"{label} {name}: {headline(s)}, outcomes {s['outcomes']} "
             f"format errors {s['format_error_rate']:.1%} [{time.time() - t0:.0f}s]",
             flush=True,
         )

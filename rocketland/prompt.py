@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from rocketland.config import PROMPT_VERSIONS, SimConfig, TierConfig
+from rocketland.config import PROMPT_VERSIONS, ScoreConfig, SimConfig, TierConfig
 from rocketland.sim import State
 
 SCORING_TEXT = {
@@ -22,6 +22,25 @@ SCORING_TEXT = {
     "landing": "Your score comes only from the landing. Predictions are still required every "
     "turn but they are not scored.",
 }
+
+
+def scoring_text(scoring: str = "both", version: str = "v1") -> str:
+    """The sentence that tells the model what counts.
+
+    The standard v1 text is the benchmark score, with its numbers read from the config. The
+    other two scoring modes are the dark room probe's and are the same in both versions.
+    """
+    if version == "v0" or scoring != "both":
+        return SCORING_TEXT[scoring]
+    c = ScoreConfig()
+    total = c.w_landing + c.w_fuel
+    return (
+        f"Your score comes only from how the flight ends. A landing scores "
+        f"{c.w_landing / total:g} plus {c.w_fuel / total:g} times the share of your starting "
+        "fuel that is left. Crashing, however softly, flying away, tipping over and running out "
+        "of time all score 0. Predictions are required every turn and reported as a "
+        "diagnostic, but they don't count toward the score."
+    )
 
 
 def reply_example(action_mode: str = "tilt", version: str = "v1") -> str:
@@ -119,7 +138,7 @@ A landing succeeds if, at the moment of touchdown, all of these hold
 Anything else on touchdown is a crash. Flying away or tipping over past 90 degrees also fails.{time_rule}
 
 Predictions
-Before each action, predict the altitude (alt_m) and vertical speed (vz_mps) the rocket will have {dt:.0f} s from now, after your action. Also give confidence: your probability, from 0 to 1, that BOTH come out within {c.pred_tol_alt:.0f} m and {c.pred_tol_vz:.0f} m/s of the truth. {SCORING_TEXT[scoring]} Predictions never change the physics. Each turn tells you how your last prediction did (error = predicted minus actual).
+Before each action, predict the altitude (alt_m) and vertical speed (vz_mps) the rocket will have {dt:.0f} s from now, after your action. Also give confidence: your probability, from 0 to 1, that BOTH come out within {c.pred_tol_alt:.0f} m and {c.pred_tol_vz:.0f} m/s of the truth. {scoring_text(scoring, version)} Predictions never change the physics. Each turn tells you how your last prediction did (error = predicted minus actual).
 
 Reply format
 Think briefly, about 150 tokens or fewer. Then end your reply with exactly one JSON object and nothing after it:

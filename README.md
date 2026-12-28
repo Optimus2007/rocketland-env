@@ -156,6 +156,8 @@ prime env install optimus2007/rocketland-env   # or, from this repo: uv pip inst
 vf-eval rocketland-env -m <model> -b <base_url> -k <API_KEY_ENV> -n 20 -a '{"tier": "easy"}'
 ```
 
+By default `reward` is the benchmark score there. To train on the training reward, pass `mode="train"`.
+
 And as an [OpenEnv](https://github.com/meta-pytorch/OpenEnv) environment: a small server where `reset` starts a seeded flight and `step` takes the model's reply as text. Same simulator, parser and reward, and a test checks a flight through it matches the core one exactly. Details in [`openenv_wrapper/`](openenv_wrapper):
 
 ```bash
@@ -223,24 +225,26 @@ Broken or missing JSON means the engine is off for that second. Only the last 6 
 
 The number to report for a model, between 0 and 1. Only how the flight ended counts:
 
-`score = (0.70 × landing + 0.10 × fuel) / 0.80`
+* A landing scores 0.875 plus 0.125 × the share of the starting fuel that is left.
+* A crash, however soft, scores 0. So does flying off, tipping over or running out of time.
 
-* `landing` is 1 for a landing and 0.3 × exp(−impact speed / 10) for a crash. Flying off or running out of time gets 0.
-* `fuel` is the fraction of fuel left, only if it landed.
+The v1 prompt tells the model exactly that. Predictions never count here. They get their own diagnostic next to the score: hit rate, the constant speed guess's hit rate on the same turns, the difference with a 95% CI, and calibration error (ECE).
 
-A landing is worth at least 0.875 and anything else at most 0.2625, so always read the score next to the landing rate. Predictions never count here. They get their own diagnostic next to the score: hit rate, the constant speed guess's hit rate on the same turns, the difference with a 95% CI, and calibration error (ECE). The code is [`rocketland/score.py`](rocketland/score.py), and what the benchmark does and doesn't measure is in [VALIDITY.md](VALIDITY.md).
+Landing rates get a reference too. The **no steering** baseline ([`baselines/no_steering.py`](baselines/no_steering.py)) comes down softly, never leans and ignores the pad. On the 200 eval seeds it lands 81.0% of short, 38.0% of easy, 0.5% of medium and 0.0% of hard flights, because every short start and about half the easy ones are already above the pad. Every v1 results file has its landing rate on the same seeds, and a model only shows it can steer if it beats that.
+
+The code is [`rocketland/score.py`](rocketland/score.py), and what the benchmark does and doesn't measure is in [VALIDITY.md](VALIDITY.md).
 
 ### Hall of Hacks
 
-My own training runs found two ways to collect reward without flying (A held its speed constant so the future was easy to predict, D did the opposite). So known cheats are now scripted policies in [`baselines/cheats.py`](baselines/cheats.py). They go through the same prompt and parser as a model, and the tests check that they score low. The full table is in [`results/hall_of_hacks.md`](results/hall_of_hacks.md), and you can rebuild it on a laptop in a few seconds with `uv run python scripts/hall_of_hacks.py`.
+My own training runs found two ways to collect reward without flying (A held its speed constant so the future was easy to predict, D did the opposite). So known cheats are now scripted policies in [`baselines/cheats.py`](baselines/cheats.py). They go through the same prompt and parser as a model, and the tests check that they score nothing. The full table is in [`results/hall_of_hacks.md`](results/hall_of_hacks.md), and you can rebuild it on a laptop in a few seconds with `uv run python scripts/hall_of_hacks.py`.
 
-Eight of the nine score under 0.01, against 0.95 for the scripted controller. **One is still open:** `ignore_pad` comes down softly and never steers. Crash credit only looks at impact speed, so on medium it scores 0.17 without landing once in 50 flights, and on easy it lands 22 of 50 because some flights start right above the pad.
+All eight score 0 on the benchmark, against 0.95 for the scripted controller. The table also has the no steering baseline, so you can see how much of a landing rate comes for free.
 
 Found another one? Open an issue or a PR with a policy that scores well without really landing. If it works, you get credited in the table and I patch it.
 
 ### Training reward (experimental)
 
-Between 0 and 1, for RL training. Not the benchmark score: it pays for predictions, and six of the nine cheats above earn more from it than random flying does.
+Between 0 and 1, for RL training. Not the benchmark score: it pays for predictions, it gives partial credit for soft crashes, and five of the eight cheats above earn more from it than random flying does.
 
 | part | weight | how it's scored |
 |---|---|---|

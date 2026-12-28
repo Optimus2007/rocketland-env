@@ -190,15 +190,14 @@ REWARD_V0 = RewardConfig()
 
 @dataclass(frozen=True)
 class ScoreConfig:
-    """The benchmark score, version v1: landing and fuel only (rocketland/score.py).
+    """The benchmark score, version v1: landing and fuel only, no credit for a crash
+    (rocketland/score.py).
 
     Frozen. Changing a number here means a new score version.
     """
 
     w_landing: float = 0.70
     w_fuel: float = 0.10
-    crash_credit: float = 0.3
-    crash_scale: float = 10.0  # m/s
 
 
 ACTION_MODES = ("tilt", "gimbal")
@@ -207,7 +206,8 @@ ACTION_MODES = ("tilt", "gimbal")
 PROMPT_VERSIONS = ("v1", "v0")
 # "v1": landing and fuel only. "v0": the old headline number, the training reward total.
 SCORE_VERSIONS = ("v1", "v0")
-# What the system prompt says the model is scored on. "both" is the standard prompt; the
+# What the system prompt says the model is scored on. "both" is the standard prompt: in v1 it
+# states the benchmark score exactly, in v0 it says predictions and confidence count. The
 # other two are for the dark room probe (analysis/dark_room.py): does a model told it is
 # scored only on predictions make its rocket easier to predict instead of landing it?
 SCORING_MODES = ("both", "prediction", "landing")

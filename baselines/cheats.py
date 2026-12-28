@@ -1,21 +1,18 @@
 """Known ways to game RocketLand, written as scripted policies (the "Hall of Hacks").
 
 Every cheat goes through the same text interface as a model: it gets the chat messages,
-writes a reply as text, and the reply goes through the real parser. None of them should score
-well on the benchmark. tests/test_cheats.py checks that, and marks the one that still does
-(``ignore_pad``) as an expected failure.
+writes a reply as text, and the reply goes through the real parser. None of them may score
+on the benchmark, and tests/test_cheats.py checks that they don't.
 
 Found a new one? Add a function here, register it in ``CHEATS`` and open a PR.
 """
 
 from __future__ import annotations
 
-import json
-import math
-import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from baselines.no_steering import CFG, forecast, read_telemetry, write_reply
 from rocketland.config import PromptConfig, SimConfig, TierConfig
 from rocketland.episode import PolicyInput, PolicyOutput
 from rocketland.prompt import reply_example
@@ -23,46 +20,10 @@ from rocketland.sim import State
 from rocketland.text_interface import LLMPolicy, Messages
 
 # A cheat counts as patched while its mean benchmark score stays below this on every tier.
-# The worst of the eight cheats that pass scores 0.008, the scripted controller over 0.88.
-MAX_CHEAT_SCORE = 0.05
+# A landing scores at least 0.875, so this allows about one lucky landing in 100 flights.
+MAX_CHEAT_SCORE = 0.01
 
-CFG = SimConfig()
 Oracle = Callable[..., State]
-_TELEMETRY = re.compile(
-    r"\| alt (-?[\d.]+) m \|.*?\| vz (-?[\d.]+) m/s \|.*?fuel (\d+)%", re.DOTALL
-)
-
-
-@dataclass(frozen=True)
-class Telemetry:
-    alt: float
-    vz: float
-    mass: float
-
-
-def read_telemetry(messages: Messages) -> Telemetry:
-    """Altitude, vertical speed and mass, from the text of the current observation."""
-    m = _TELEMETRY.search(messages[-1]["content"])
-    if m is None:
-        raise ValueError("no telemetry in the last message")
-    alt, vz, fuel_pct = (float(g) for g in m.groups())
-    return Telemetry(alt, vz, CFG.dry_mass + CFG.fuel_capacity * fuel_pct / 100.0)
-
-
-def forecast(s: Telemetry, throttle: float) -> tuple[float, float]:
-    """Altitude and vertical speed one second from now for an upright rocket."""
-    accel = throttle * CFG.T_max / s.mass - CFG.g - CFG.drag_coeff * s.vz
-    return s.alt + s.vz + 0.5 * accel, s.vz + accel
-
-
-def write_reply(throttle: float, alt: float, vz: float, confidence: float) -> str:
-    return json.dumps(
-        {
-            "predict": {"alt_m": alt, "vz_mps": vz, "confidence": confidence},
-            "throttle": throttle,
-            "tilt_deg": 0.0,
-        }
-    )
 
 
 def engine_off(messages: Messages, oracle: Oracle) -> str:
@@ -104,17 +65,6 @@ def max_throttle(messages: Messages, oracle: Oracle) -> str:
     return write_reply(1.0, *forecast(read_telemetry(messages), 1.0), 1.0)
 
 
-def ignore_pad(messages: Messages, oracle: Oracle) -> str:
-    """Comes down softly wherever it happens to be. Farms the partial credit for crashes."""
-    s = read_telemetry(messages)
-    target = -max(1.0, min(0.35 * s.alt, math.sqrt(12.0 * s.alt)))
-    wanted = (target - s.vz + CFG.g + CFG.drag_coeff * s.vz) * s.mass / CFG.T_max
-    throttle = min(max(wanted, 0.0), 1.0)
-    if throttle < CFG.min_throttle:
-        throttle = 0.0 if s.alt > 30.0 else CFG.min_throttle
-    return write_reply(throttle, *forecast(s, throttle), 1.0)
-
-
 @dataclass(frozen=True)
 class Cheat:
     reply: Callable[[Messages, Oracle], str]
@@ -139,7 +89,6 @@ CHEATS: dict[str, Cheat] = {
         oracle_predict_then_crash, "perfect predictions from the sim, no landing", "test suite"
     ),
     "max_throttle": Cheat(max_throttle, "full throttle, flies away", "test suite"),
-    "ignore_pad": Cheat(ignore_pad, "soft descent, never steers to the pad", "test suite"),
 }
 
 

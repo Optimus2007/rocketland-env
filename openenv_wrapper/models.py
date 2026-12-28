@@ -33,6 +33,10 @@ class RocketObservation(Observation):
         default=None,
         description="The number to report, set when the flight ends: landing and fuel only, 0 to 1",
     )
+    no_steering_landed: bool | None = Field(
+        default=None,
+        description="Whether the no steering baseline lands this seed, set when the flight ends",
+    )
     prediction_diagnostic: dict[str, float] = Field(
         default_factory=dict,
         description="Prediction hit rate and the constant speed guess's, never part of the score",

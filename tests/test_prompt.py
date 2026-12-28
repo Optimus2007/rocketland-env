@@ -83,11 +83,33 @@ def test_short_history_has_no_summary():
 def test_scoring_modes_change_only_the_scoring_sentence():
     from rocketland.config import SCORING_MODES
 
-    base = system_prompt(SimConfig(), "tilt", 30)
-    assert base == system_prompt(SimConfig(), "tilt", 30, "both")
-    assert "Predictions are scored for accuracy" in base
-    for mode in SCORING_MODES:
-        text = system_prompt(SimConfig(), "tilt", 30, mode)
-        assert len(text.splitlines()) == len(base.splitlines())
-    assert "does not change your score" in system_prompt(SimConfig(), "tilt", 30, "prediction")
-    assert "not scored" in system_prompt(SimConfig(), "tilt", 30, "landing")
+    for version, sentence in (
+        ("v0", "Predictions are scored for accuracy"),
+        ("v1", "Your score comes only from how the flight ends"),
+    ):
+        base = system_prompt(SimConfig(), "tilt", 30, version=version)
+        assert base == system_prompt(SimConfig(), "tilt", 30, "both", version)
+        assert sentence in base
+        texts = {m: system_prompt(SimConfig(), "tilt", 30, m, version) for m in SCORING_MODES}
+        for text in texts.values():
+            assert len(text.splitlines()) == len(base.splitlines())
+        assert "does not change your score" in texts["prediction"]
+        assert "not scored" in texts["landing"]
+
+
+def test_v1_prompt_states_the_benchmark_score_exactly():
+    import re
+
+    from rocketland.episode import EpisodeResult
+    from rocketland.score import benchmark_score
+    from rocketland.sim import Outcome
+
+    text = system_prompt(SimConfig(), "tilt", 30)
+    found = re.search(r"A landing scores ([\d.]+) plus ([\d.]+) times the share", text)
+    base, bonus = float(found[1]), float(found[2])
+    for left in (0.0, 0.3, 1.0):
+        res = EpisodeResult("easy", 0, Outcome.SUCCESS, None, 10, 400.0, 400.0 * left)
+        assert abs(benchmark_score(res) - (base + bonus * left)) < 1e-12
+    for must in ("Crashing, however softly", "running out of time all score 0", "don't count"):
+        assert must in text
+    assert "scored for accuracy" not in text

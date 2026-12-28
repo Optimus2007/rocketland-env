@@ -18,12 +18,13 @@ import json
 import time
 from pathlib import Path
 
+from baselines.no_steering import NoSteering
 from baselines.pd_controller import PDController
 from baselines.random_policy import RandomPolicy
 from rocketland.config import EVAL_SEEDS, TIERS, TRAIN_SEEDS
 from rocketland.episode import run_episode
 from rocketland.logging_utils import EpisodeLogger, episode_path
-from rocketland.stats import summarise
+from rocketland.stats import headline, summarise
 from rocketland.versions import add_version_args, config_record
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,19 +37,14 @@ def make_policy(name: str, seed: int):
         return PDController(tilt_mode=True)
     if name == "random":
         return RandomPolicy(seed)
+    if name == "no_steering":
+        return NoSteering()
     raise ValueError(f"unknown policy {name}")
-
-
-def headline(s: dict) -> str:
-    """The number to print first: the benchmark score, or the training reward under v0."""
-    if "benchmark_score" in s:
-        return f"score {s['benchmark_score']['mean']:.3f}"
-    return f"reward {s['reward']['mean']:.3f}"
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--policy", choices=["pd", "pd_tilt", "random"], required=True)
+    ap.add_argument("--policy", choices=["pd", "pd_tilt", "random", "no_steering"], required=True)
     ap.add_argument("--tiers", nargs="+", default=list(TIERS))
     ap.add_argument("--seeds", choices=["eval", "train"], default="eval")
     ap.add_argument("--n", type=int, default=None, help="only the first n seeds")
@@ -86,8 +82,8 @@ def main() -> None:
         summary["tiers"][tier_name] = s
         lo, hi = s["success_rate_ci95"]
         print(
-            f"{args.policy:6s} {tier_name:6s} success {s['success_rate']:.1%} "
-            f"(95% CI {lo:.1%} to {hi:.1%}) {headline(s)} "
+            f"{args.policy:6s} {tier_name:6s} {headline(s)}, "
+            f"landed 95% CI {lo:.1%} to {hi:.1%}, "
             f"outcomes {s['outcomes']} "
             f"[{time.time() - t0:.0f}s]",
             flush=True,

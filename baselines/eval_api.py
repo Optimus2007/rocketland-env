@@ -34,7 +34,7 @@ from rocketland.config import (
 )
 from rocketland.episode import EpisodeResult, run_episode
 from rocketland.logging_utils import EpisodeLogger, episode_path
-from rocketland.stats import summarise
+from rocketland.stats import headline, summarise
 from rocketland.text_interface import LLMPolicy, Messages, Reply
 from rocketland.versions import add_version_args, config_record
 
@@ -369,10 +369,8 @@ def main() -> None:
         out = ROOT / "results" / f"{run_name}.json"
         out.write_text(json.dumps(summary, indent=2) + "\n")
         s = summary["tiers"][tier.name]
-        score = f"score {s['benchmark_score']['mean']:.3f}, " if "benchmark_score" in s else ""
         print(
-            f"{model} {tier.name}: success {s['success_rate']:.1%}, {score}"
-            f"training reward {s['reward']['mean']:.3f}, "
+            f"{model} {tier.name}: {headline(s)}, "
             f"format errors {s['format_error_rate']:.1%}, {usage.calls} calls "
             f"({usage.cached} cached) in {time.time() - t0:.0f}s -> {out.relative_to(ROOT)}",
             flush=True,

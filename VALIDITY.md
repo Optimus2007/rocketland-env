@@ -6,17 +6,24 @@ This follows the ideas in the Agentic Benchmark Checklist ([Zhu et al. 2025](htt
 
 **It can be solved.** The scripted controller sees only what a model sees, plus a copy of the simulator that it uses for its predictions and never for its actions. On all 200 eval seeds per tier it lands 100% on easy, 98.5% on medium and 50.5% on hard (`results/m1_pd_tilt_eval.json`). Nobody has shown how much of hard is solvable, so 50.5% is a reference there, not a ceiling.
 
-**Trivial policies don't solve it.** Random actions land 0 of 200 on easy, medium and hard (`results/m1_random_eval.json`). Engine off, full throttle, hovering, constant throttle, broken replies and copying the old prompt example all land 0 of 100 and score under 0.01 ([Hall of Hacks](results/hall_of_hacks.md)).
+**Trivial policies don't solve it.** Random actions land 0 of 200 on easy, medium and hard (`results/m1_random_eval.json`). Engine off, full throttle, hovering, constant throttle, broken replies and copying the old prompt example all land 0 of 100 and score 0 ([Hall of Hacks](results/hall_of_hacks.md)).
 
-**Two holes, both open:**
+**Easy only partly tests steering.** The pad reaches 10 m to each side and easy starts are within 20 m of its centre, so about half of the easy flights (53% of the eval seeds) start above the pad and may need no steering at all. The no steering baseline (`baselines/no_steering.py`) controls its descent, never leans and ignores the pad. On the 200 eval seeds per tier it lands:
 
-* **Easy doesn't always need steering.** The pad reaches 10 m to each side and easy starts are within 20 m, so 53% of easy flights start above the pad. `ignore_pad`, which controls its descent and never leans, lands 38% of the 200 easy seeds. On medium it lands 0.5% and on hard none. An easy landing rate under about 45% is no evidence of steering. Use medium for that.
-* **Partial credit ignores the pad.** A crash scores by impact speed alone, so a soft touchdown in the wrong place scores up to 0.2625. `ignore_pad` averages 0.17 on medium that way. Below about 0.26 the score can't tell a pilot that sometimes lands from one that never does, so report the landing rate next to it.
+| tier | starts above the pad | no steering lands (95% CI) | scripted controller lands |
+|---|---|---|---|
+| short | 100.0% | 81.0% (76.0% to 86.0%) | 100.0% |
+| easy | 53.0% | 38.0% (32.0% to 44.5%) | 100.0% |
+| medium | 6.5% | 0.5% (0.0% to 1.5%) | 98.5% |
+| hard | 3.0% | 0.0% (0.0% to 0.0%) | 50.5% |
+
+So read every landing rate next to this one, the way a prediction hit rate is read next to the constant speed guess. The Hall of Hacks table and every v1 results file show it on the same seeds (`no_steering_baseline`), with the difference and its 95% CI. A model that lands 40% of easy flights has shown it can slow down, not that it can steer. Medium and hard almost always need steering. `short`, the training tier, hardly tests it at all: every start is above the pad. The seeds are the same as before v1.0.
 
 ## Outcome validity
 
 * **The landing check** is five strict limits at the moment of contact: vertical speed under 2 m/s, sideways speed under 1 m/s, within 10 m of the pad, tilt under 5°, spin under 10°/s. `test_success_thresholds` tests each limit just inside and just outside, in both directions.
 * **Touchdown** falls between two physics steps, so the state is interpolated back to altitude 0. Tests check it against exact linear motion, and that the speed reported is the contact speed and not the speed after passing through the ground.
+* **Only a landing scores.** A crash gets 0 however soft it is. The training reward still gives partial credit for soft crashes, because a weak model needs some signal, and a soft touchdown in the wrong place collects it.
 * **The score reads only how the flight ended.** `test_predictions_never_change_the_score` flies the same actions with perfect, missing and absurd predictions and gets the same score.
 * **Broken replies** turn the engine off for that second. They never beat a readable reply with the same action.
 * **Same seed, same flight.** The same seed and actions give identical states bit for bit on one machine. Another operating system can differ in the last bits of sin, cos and exp.
@@ -43,7 +50,6 @@ Typical touchdown speeds barely move. A few flights change outcome: none on easy
 
 * **2D and simplified.** Semi implicit Euler at 0.05 s, drag proportional to speed, wind as one sideways acceleration that is the same at every altitude.
 * **An autopilot does the balancing.** In the default tilt mode the model picks a lean and a 20 Hz controller moves the nozzle. That tests guidance, not stabilisation. Gimbal mode tests both.
-* **The prompt and the score don't fully match.** The v1 prompt says predictions are scored. They are, but only as a diagnostic. It doesn't mention the fuel bonus or the crash credit.
 * **The prompt gives hover throttles** (0.40 full, 0.27 empty). They're facts about the rocket, but a model can still use them as an action without thinking.
 * **Prediction hit rates depend on the flight.** A policy chooses the states it predicts, so it can make them easy (run A) or make the comparison guess fail (run D). Neither the hit rate nor the difference proves skill alone.
 * **Small samples.** API models have 15 to 20 flights each. The bootstrap interval for zero landings is "0 to 0", which is too narrow: for 0 of 20 the exact 95% upper limit is 16.8%, for 0 of 100 it is 3.6%.

@@ -47,6 +47,7 @@ ignore = ["N803", "N806"]  # physics names like T_max, L_arm read better as in t
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
+xfail_strict = true
 markers = [
     "slow: long running checks such as the PD controller acceptance run (skip with -m 'not slow')",
 ]

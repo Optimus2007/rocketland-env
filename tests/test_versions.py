@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MAX_TURNS = (None, 15, 30, 40, 50)
 # sha256 over every variant of the prompt. V0 was taken from the code before v1 existed.
 V0_SHA = "5c2b32ec3f715b1e4a394c0d4fabd2d326f3195331aaa5926a93f1116825465f"
-V1_SHA = "a5aa2e7b6150267307a984f8bb0b2ec598c2ef9446c3b95b898984a72aa86167"
+V1_SHA = "23b461ff2d1b8d927fcfd3bdcee10e333200c4a410eb2e8961f520207ecc867b"
 
 
 def _all_prompts(version: str) -> list[str]:
@@ -92,8 +92,7 @@ def test_reward_and_score_constants_are_frozen():
     assert r == REWARD_V0
     assert (r.w_landing, r.w_fuel, r.w_prediction, r.w_calibration) == (0.70, 0.10, 0.15, 0.05)
     assert (r.crash_credit, r.crash_scale, r.pred_alt_scale, r.pred_vz_scale) == (0.3, 10, 20, 4)
-    s = ScoreConfig()
-    assert (s.w_landing, s.w_fuel, s.crash_credit, s.crash_scale) == (0.70, 0.10, 0.3, 10)
+    assert ScoreConfig() == ScoreConfig(w_landing=0.70, w_fuel=0.10)
 
 
 def test_fingerprint_is_frozen_and_covers_every_input():
@@ -138,5 +137,9 @@ def test_scripted_controller_under_v0_matches_the_committed_results(tier):
 def test_v1_summary_only_adds_to_the_v0_one():
     results = [run_episode(make_policy("pd_tilt", s), TIERS["easy"], s) for s in EVAL_SEEDS[:5]]
     v0, v1 = summarise(results, score_version="v0"), summarise(results)
-    assert set(v1) - set(v0) == {"benchmark_score", "prediction_diagnostic"}
+    assert set(v1) - set(v0) == {
+        "benchmark_score",
+        "no_steering_baseline",
+        "prediction_diagnostic",
+    }
     assert {k: v1[k] for k in v0} == v0

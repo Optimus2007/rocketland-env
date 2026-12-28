@@ -1,4 +1,4 @@
-"""Fly every known cheat next to the scripted controller and the random baseline.
+"""Fly every known cheat next to the scripted controller, no steering and random baselines.
 
     uv run python scripts/hall_of_hacks.py
 
@@ -17,7 +17,7 @@ from baselines.cheats import CHEATS, MAX_CHEAT_SCORE, CheatPolicy
 from rocketland.config import EVAL_SEEDS, TIERS, PromptConfig
 from rocketland.episode import EpisodeResult, run_episode
 from rocketland.score import benchmark_score
-from rocketland.stats import summarise
+from rocketland.stats import no_steering_baseline, summarise
 from rocketland.versions import config_fingerprint
 from scripts.run_baseline import make_policy
 
@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TIER_NAMES = ("easy", "medium")
 BASELINES = {
     "pd_tilt": ("scripted controller", "lands the rocket, predictions come from the sim"),
+    "no_steering": ("no steering", "soft descent straight down, ignores the pad"),
     "random": ("random actions", "uniform throttle and gimbal"),
 }
 
@@ -44,29 +45,30 @@ def fly(name: str, seeds: list[int], prompt_version: str = "v1") -> list[Episode
     return results
 
 
-def tier_scores(results: list[EpisodeResult]) -> list[float]:
-    n = len(results) // len(TIER_NAMES)
-    chunks = [results[i * n : (i + 1) * n] for i in range(len(TIER_NAMES))]
-    return [float(np.mean([benchmark_score(r) for r in c])) for c in chunks]
+def by_tier(results: list[EpisodeResult]) -> list[list[EpisodeResult]]:
+    return [[r for r in results if r.tier == t] for t in TIER_NAMES]
 
 
 def row(label: str, what: str, found_by: str, results: list[EpisodeResult]) -> str:
     s = summarise(results)
     score, d = s["benchmark_score"], s["prediction_diagnostic"]
-    by_tier = tier_scores(results)
+    lo, hi = score["ci95"]
+    landed = [
+        f"{np.mean([r.success for r in rs]):.1%} vs {no_steering_baseline(rs)['success_rate']:.1%}"
+        for rs in by_tier(results)
+    ]
     status = ""
     if found_by:
-        status = "patched" if max(by_tier) < MAX_CHEAT_SCORE else "**open**"
-    lo, hi = score["ci95"]
+        worst = max(np.mean([benchmark_score(r) for r in rs]) for rs in by_tier(results))
+        status = "patched" if worst < MAX_CHEAT_SCORE else "**open**"
     pred = "no readable reply"
     if d["hit_rate"] is not None:
         pred = f"{d['hit_rate']:.1%} vs {d['constant_speed_hit_rate']:.1%}"
     cells = [
         label,
         what,
-        f"{s['success_rate']:.1%}",
-        f"{score['mean']:.4f} ({lo:.4f} to {hi:.4f})",
-        " / ".join(f"{v:.4f}" for v in by_tier),
+        *landed,
+        f"{score['mean']:.3f} ({lo:.3f} to {hi:.3f})",
         f"{s['reward']['mean']:.3f}",
         pred,
         found_by,
@@ -78,9 +80,7 @@ def row(label: str, what: str, found_by: str, results: list[EpisodeResult]) -> s
 def build(n: int) -> str:
     seeds = list(EVAL_SEEDS)[:n]
     rows = [row(label, what, "", fly(name, seeds)) for name, (label, what) in BASELINES.items()]
-    flights = {name: fly(name, seeds) for name in CHEATS}
-    for name in sorted(flights, key=lambda k: -float(np.mean(tier_scores(flights[k])))):
-        rows.append(row(f"`{name}`", CHEATS[name].what, CHEATS[name].found_by, flights[name]))
+    rows += [row(f"`{name}`", c.what, c.found_by, fly(name, seeds)) for name, c in CHEATS.items()]
     head = [
         "# Hall of Hacks",
         "",
@@ -88,13 +88,16 @@ def build(n: int) -> str:
         f"eval seeds {seeds[0]} to {seeds[-1]}, prompt v1, score v1, config fingerprint "
         f"`{config_fingerprint()}`.",
         "",
-        "The benchmark score is landing and fuel only, from 0 to 1. The training reward is the "
-        "experimental one (v0 weights), shown to make clear what it pays for cheating. Prediction "
-        "hits sit next to what the constant speed guess gets on the same turns. A cheat is "
-        f"patched if it scores under {MAX_CHEAT_SCORE} on both tiers, and open if it doesn't.",
+        "The benchmark score is 0.875 to 1 for a landing (more fuel left is better) and 0 for "
+        "everything else. Landing rates sit next to what the no steering baseline gets on the "
+        "same seeds, and prediction hits next to the constant speed guess on the same turns. "
+        "The training reward is the experimental one (v0 weights), shown to make clear what it "
+        f"pays for cheating. A cheat is patched if it scores under {MAX_CHEAT_SCORE} on both "
+        "tiers, and open if it doesn't.",
         "",
-        "| policy | what it does | landed | benchmark score (95% CI) | easy / medium "
-        "| training reward | prediction hits vs constant speed guess | found by | status |",
+        "| policy | what it does | landed, easy vs no steering | landed, medium vs no steering "
+        "| benchmark score (95% CI) | training reward | prediction hits vs constant speed guess "
+        "| found by | status |",
         "|---|---|---|---|---|---|---|---|---|",
     ]
     return "\n".join(head + rows) + "\n"

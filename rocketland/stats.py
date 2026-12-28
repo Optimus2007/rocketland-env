@@ -11,6 +11,7 @@ import math
 
 import numpy as np
 
+from baselines.no_steering import no_steering_lands
 from rocketland.config import SCORE_VERSIONS, RewardConfig, SimConfig
 from rocketland.episode import EpisodeResult, TurnRecord
 from rocketland.reward import compute_reward
@@ -61,6 +62,18 @@ def calibration_bins(confidences, hits, n_bins: int = 10) -> tuple[float, list[d
 
 def _mean(xs) -> float | None:
     return float(np.mean(xs)) if len(xs) else None
+
+
+def headline(s: dict) -> str:
+    """The numbers to print first for one summary. v0 summaries only have the old reward."""
+    if "benchmark_score" not in s:
+        return f"landed {s['success_rate']:.1%}, reward {s['reward']['mean']:.3f}"
+    return (
+        f"landed {s['success_rate']:.1%} "
+        f"(no steering lands {s['no_steering_baseline']['success_rate']:.1%}), "
+        f"score {s['benchmark_score']['mean']:.3f}, "
+        f"training reward {s['reward']['mean']:.3f}"
+    )
 
 
 def naive_prediction_errors(t: TurnRecord) -> tuple[float, float]:
@@ -130,6 +143,19 @@ def prediction_diagnostic(
     }
 
 
+def no_steering_baseline(results: list[EpisodeResult], sim_cfg: SimConfig | None = None) -> dict:
+    """Landing rate of the no steering baseline on the same tiers and seeds, and how much
+    higher the policy's own landing rate is, with a paired 95% bootstrap CI over flights."""
+    cfg = sim_cfg or SimConfig()
+    base = [float(no_steering_lands(r.tier, r.seed, cfg)) for r in results]
+    diff = [float(r.success) - b for r, b in zip(results, base, strict=True)]
+    return {
+        "success_rate": float(np.mean(base)),
+        "difference": float(np.mean(diff)),
+        "difference_ci95": bootstrap_ci(diff),
+    }
+
+
 def summarise(
     results: list[EpisodeResult],
     reward_cfg: RewardConfig | None = None,
@@ -138,7 +164,8 @@ def summarise(
 ) -> dict:
     """Summary of one policy on one tier.
 
-    v1 puts the benchmark score and the prediction diagnostic first. Everything after them,
+    v1 puts the benchmark score, the no steering baseline's landing rate on the same seeds and
+    the prediction diagnostic first. Everything after them,
     including ``reward`` (the training reward, experimental), is the v0 summary unchanged,
     and ``score_version="v0"`` returns only that.
     """
@@ -150,6 +177,7 @@ def summarise(
         scores = [benchmark_score(r) for r in results]
         head = {
             "benchmark_score": {"mean": float(np.mean(scores)), "ci95": bootstrap_ci(scores)},
+            "no_steering_baseline": no_steering_baseline(results, sim_cfg),
             "prediction_diagnostic": prediction_diagnostic(results, sim_cfg),
         }
     rewards = [compute_reward(r, reward_cfg) for r in results]
