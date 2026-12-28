@@ -283,3 +283,19 @@ def test_tilt_target_is_clamped_and_gimbal_logged():
     assert res.action.target_tilt_deg == cfg.max_target_tilt_deg
     assert res.action.clamped
     assert any(s.gimbal_deg != 0.0 for s in res.trace)
+
+
+def test_substeps_refine_the_integration_and_keep_the_wind():
+    def fly(substeps):
+        sim = RocketSim(SimConfig(), HARD, seed=100_004, substeps=substeps)
+        return [s for _ in range(5) for s in sim.step_interval(0.6, target_tilt_deg=3.0).trace]
+
+    one, two, many = fly(1), fly(2), fly(64)
+    assert [s.wind for s in one] == [s.wind for s in two] == [s.wind for s in many]
+    assert [s.t for s in one] == pytest.approx([s.t for s in many])
+    # semi implicit Euler is first order: off by about a * dt * t / 2 after t seconds
+    bound = SimConfig().g * SimConfig().dt * one[-1].t / 2 * 1.1
+    err_one, err_two = (abs(tr[-1].z - many[-1].z) for tr in (one, two))
+    assert err_two == pytest.approx(err_one / 2, rel=0.1) and err_one < bound
+    with pytest.raises(ValueError):
+        RocketSim(SimConfig(), HARD, seed=1, substeps=0)

@@ -6,6 +6,9 @@ Examples
 
 Replays go to runs/<run_name>/episodes/<tier>_<seed>.jsonl (gitignored).
 The summary goes to results/<run_name>.json (committed).
+
+Results from before v1.0 (results/m1_*.json) come from the same command with
+--prompt-version v0 --score-version v0.
 """
 
 from __future__ import annotations
@@ -15,12 +18,14 @@ import json
 import time
 from pathlib import Path
 
+from baselines.no_steering import NoSteering
 from baselines.pd_controller import PDController
 from baselines.random_policy import RandomPolicy
 from rocketland.config import EVAL_SEEDS, TIERS, TRAIN_SEEDS
 from rocketland.episode import run_episode
 from rocketland.logging_utils import EpisodeLogger, episode_path
-from rocketland.stats import summarise
+from rocketland.stats import headline, summarise
+from rocketland.versions import add_version_args, config_record
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -32,23 +37,28 @@ def make_policy(name: str, seed: int):
         return PDController(tilt_mode=True)
     if name == "random":
         return RandomPolicy(seed)
+    if name == "no_steering":
+        return NoSteering()
     raise ValueError(f"unknown policy {name}")
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--policy", choices=["pd", "pd_tilt", "random"], required=True)
+    ap.add_argument("--policy", choices=["pd", "pd_tilt", "random", "no_steering"], required=True)
     ap.add_argument("--tiers", nargs="+", default=list(TIERS))
     ap.add_argument("--seeds", choices=["eval", "train"], default="eval")
     ap.add_argument("--n", type=int, default=None, help="only the first n seeds")
     ap.add_argument("--run-name", default=None)
     ap.add_argument("--no-replays", action="store_true")
+    add_version_args(ap)
     args = ap.parse_args()
 
     seeds = list(EVAL_SEEDS if args.seeds == "eval" else TRAIN_SEEDS)
     if args.n is not None:
         seeds = seeds[: args.n]
-    run_name = args.run_name or f"m1_{args.policy}_{args.seeds}"
+    # v1 runs get their own names, so they never overwrite the committed v0 files
+    prefix = "m1" if args.score_version == "v0" else "v1"
+    run_name = args.run_name or f"{prefix}_{args.policy}_{args.seeds}"
     run_dir = ROOT / "runs" / run_name
 
     summary: dict = {
@@ -56,6 +66,7 @@ def main() -> None:
         "policy": args.policy,
         "seed_set": args.seeds,
         "seeds": [seeds[0], seeds[-1]],
+        **config_record(args.prompt_version, args.score_version),
         "tiers": {},
     }
     for tier_name in args.tiers:
@@ -67,12 +78,12 @@ def main() -> None:
             if not args.no_replays:
                 logger = EpisodeLogger(episode_path(run_dir, tier_name, seed), model=args.policy)
             results.append(run_episode(make_policy(args.policy, seed), tier, seed, logger=logger))
-        s = summarise(results)
+        s = summarise(results, score_version=args.score_version)
         summary["tiers"][tier_name] = s
         lo, hi = s["success_rate_ci95"]
         print(
-            f"{args.policy:6s} {tier_name:6s} success {s['success_rate']:.1%} "
-            f"(95% CI {lo:.1%} to {hi:.1%}) reward {s['reward']['mean']:.3f} "
+            f"{args.policy:6s} {tier_name:6s} {headline(s)}, "
+            f"landed 95% CI {lo:.1%} to {hi:.1%}, "
             f"outcomes {s['outcomes']} "
             f"[{time.time() - t0:.0f}s]",
             flush=True,

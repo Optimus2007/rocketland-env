@@ -7,6 +7,8 @@
 Every response is cached on disk (runs/api_cache), keyed by endpoint, model, sampling
 settings and the exact messages, so rerunning an eval costs nothing. Replays go to
 runs/<run_name>/episodes and the summary to results/<run_name>.json.
+
+Results from before v1.0 used --prompt-version v0 --score-version v0.
 """
 
 from __future__ import annotations
@@ -32,8 +34,9 @@ from rocketland.config import (
 )
 from rocketland.episode import EpisodeResult, run_episode
 from rocketland.logging_utils import EpisodeLogger, episode_path
-from rocketland.stats import summarise
+from rocketland.stats import headline, summarise
 from rocketland.text_interface import LLMPolicy, Messages, Reply
+from rocketland.versions import add_version_args, config_record
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE_DIR = ROOT / "runs" / "api_cache"
@@ -216,6 +219,7 @@ def run_one(
     sample: int,
     action_mode: str = "tilt",
     scoring: str = "both",
+    prompt_version: str = "v1",
 ):
     turn_counter = {"n": 0}
 
@@ -229,9 +233,10 @@ def run_one(
         return Reply(cleaned, reasoning)
 
     logger = EpisodeLogger(episode_path(run_dir, tier.name, seed), model=client.model)
-    policy = LLMPolicy(
-        complete, tier, prompt_cfg=PromptConfig(action_mode=action_mode, scoring=scoring)
+    prompt_cfg = PromptConfig(
+        action_mode=action_mode, scoring=scoring, prompt_version=prompt_version
     )
+    policy = LLMPolicy(complete, tier, prompt_cfg=prompt_cfg)
     return run_episode(policy, tier, seed, logger=logger)
 
 
@@ -268,6 +273,7 @@ def main() -> None:
         default="both",
         help="what the prompt says is scored (both, or prediction or landing only)",
     )
+    add_version_args(ap)
     args = ap.parse_args()
 
     api_key = os.environ.get(args.api_key_env)
@@ -293,15 +299,28 @@ def main() -> None:
         mode_tag = "" if args.action_mode == "tilt" else f"_{args.action_mode}"
         if args.scoring != "both":
             mode_tag += f"_score_{args.scoring}"
+        prefix = "m2" if args.prompt_version == args.score_version == "v0" else "v1"
+        if args.prompt_version != args.score_version:
+            mode_tag += f"_prompt_{args.prompt_version}"
         run_name = args.run_name or (
-            f"m2_{safe_name(model)}_{args.tier}_t{args.temperature:g}{mode_tag}"
+            f"{prefix}_{safe_name(model)}_{args.tier}_t{args.temperature:g}{mode_tag}"
         )
         run_dir = ROOT / "runs" / run_name
         t0 = time.time()
         results: list[EpisodeResult] = []
         with ThreadPoolExecutor(max_workers=args.concurrency) as pool:
             futures = [
-                pool.submit(run_one, client, tier, s, run_dir, 0, args.action_mode, args.scoring)
+                pool.submit(
+                    run_one,
+                    client,
+                    tier,
+                    s,
+                    run_dir,
+                    0,
+                    args.action_mode,
+                    args.scoring,
+                    args.prompt_version,
+                )
                 for s in seeds
             ]
             for s, f in zip(seeds, futures, strict=True):
@@ -332,6 +351,7 @@ def main() -> None:
             "max_tokens": args.max_tokens,
             "seed_set": "eval",
             "seeds": [seeds[0], seeds[-1]],
+            **config_record(args.prompt_version, args.score_version),
             "usage": {
                 "calls": usage.calls,
                 "cached_calls": usage.cached,
@@ -344,14 +364,13 @@ def main() -> None:
                     4,
                 ),
             },
-            "tiers": {tier.name: summarise(results)},
+            "tiers": {tier.name: summarise(results, score_version=args.score_version)},
         }
         out = ROOT / "results" / f"{run_name}.json"
         out.write_text(json.dumps(summary, indent=2) + "\n")
         s = summary["tiers"][tier.name]
         print(
-            f"{model} {tier.name}: success {s['success_rate']:.1%}, "
-            f"reward {s['reward']['mean']:.3f}, "
+            f"{model} {tier.name}: {headline(s)}, "
             f"format errors {s['format_error_rate']:.1%}, {usage.calls} calls "
             f"({usage.cached} cached) in {time.time() - t0:.0f}s -> {out.relative_to(ROOT)}",
             flush=True,

@@ -58,6 +58,7 @@ class GRPOConfig:
     dtype: str = "bfloat16"  # float16 on a T4
     max_model_len: int = 4096
     init_adapter: str = ""  # start from this LoRA adapter (the SFT warm start), not from zero
+    prompt_version: str = "v1"  # "v0" for the prompt every run before v1.0 used
 
 
 LORA_TARGETS = ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]
@@ -246,7 +247,7 @@ class Trainer:
             lambda b: self.generate(b, temperature=0.7),
             tier,
             seeds,
-            prompt_cfg=PromptConfig(),
+            prompt_cfg=PromptConfig(prompt_version=self.cfg.prompt_version),
             run_dir=self.out / "eval" / f"step_{step:04d}",
             model_name=f"{self.cfg.model} step {step}",
         )
@@ -279,7 +280,7 @@ class Trainer:
                 tier,
                 seeds,
                 samples_per_seed=cfg.group_size,
-                prompt_cfg=PromptConfig(),
+                prompt_cfg=PromptConfig(prompt_version=cfg.prompt_version),
             )
             t_roll = time.time() - t0
             samples, kept = build_samples(

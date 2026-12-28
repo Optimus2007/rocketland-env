@@ -97,7 +97,7 @@ sh("pip install --only-binary :all: -q vllm peft")
 sh("pip uninstall -y -q torchao", check=False)
 sh("pip list 2>/dev/null | grep -iE '^(vllm|torch|transformers|peft) '", check=False)
 
-sh(f"cd {{SRC}} && python -m rocketland.single_step --n {plan["n_states"]} --seed 0 --out {{OUT}}/states.jsonl")
+sh(f"cd {{SRC}} && python -m rocketland.single_step --n {plan["n_states"]} --seed 0 --out {{OUT}}/states.jsonl --prompt-version v0")
 rc = sh(f"cd {{SRC}} && python -m train.grpo_single --data {{OUT}}/states.jsonl --rewards {plan["rewards"]} "
         f"--dtype {{dtype}} {plan["train"]} --out {{OUT}}/train", check=False)
 timings = {{"train_exit": rc, "train_end_h": (time.time() - T0) / 3600}}
@@ -108,7 +108,8 @@ for run, label, use_adapter, tiers, n in {plan["evals"]!r}:
         continue
     t0 = time.time()
     sh(f"cd {{SRC}} && python -m train.eval_local --model {{MODEL}} {{adapter}}--label '{{label}}' "
-       f"--run-name {{run}} --tiers {{tiers}} --n {{n}} --max-tokens 256 --out-root {{OUT}} --dtype {{dtype}}",
+       f"--run-name {{run}} --tiers {{tiers}} --n {{n}} --max-tokens 256 --out-root {{OUT}} --dtype {{dtype}} "
+       f"--prompt-version v0 --score-version v0",
        check=False)
     timings[run + "_s"] = time.time() - t0
 # keep a few adapters for later, not all of them

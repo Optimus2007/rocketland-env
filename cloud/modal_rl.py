@@ -117,6 +117,11 @@ PLANS = {
 }
 
 
+# Every run here is from before v1.0, so the jobs pin the prompt and results format they used.
+PROMPT_V0 = "--prompt-version v0"
+EVAL_V0 = "--prompt-version v0 --score-version v0"
+
+
 def sh(cmd: str, t_start: float, check: bool = True) -> int:
     t0 = time.time()
     print("$", cmd, flush=True)
@@ -149,7 +154,8 @@ def job(run: str, plan_override: str = "") -> None:
     states = f"{out}/states.jsonl"
     if not os.path.exists(states):
         sh(
-            f"python -m rocketland.single_step --n {plan['n_states']} --seed 0 --out {states}",
+            f"python -m rocketland.single_step --n {plan['n_states']} --seed 0 --out {states} "
+            f"{PROMPT_V0}",
             t_start,
         )
     timings: dict = {}
@@ -175,7 +181,7 @@ def job(run: str, plan_override: str = "") -> None:
         sh(
             f"python -m train.eval_local --model {MODEL} {adapter}--label '{label}' "
             f"--run-name {name} --tiers {tiers} --n {n} --max-tokens 256 --out-root {out} "
-            f"--dtype bfloat16",
+            f"--dtype bfloat16 {EVAL_V0}",
             t_start,
             check=False,
         )
@@ -214,7 +220,7 @@ def multiturn(init_run: str, steps: int = 30) -> None:
             f"python -m train.grpo --model {MODEL} --tier short --steps {steps} "
             "--seeds-per-step 4 --group-size 8 --turns-per-episode 4 --eval-every 1000 "
             f"--eval-episodes 20 --lr 1e-5 --max-new-tokens 256 --init-adapter {init} "
-            f"--dtype bfloat16 --out {out}/grpo",
+            f"--dtype bfloat16 {PROMPT_V0} --out {out}/grpo",
             t_start,
             check=False,
         )
@@ -227,7 +233,7 @@ def multiturn(init_run: str, steps: int = 30) -> None:
             f"python -m train.eval_local --model {MODEL} --adapter {out}/grpo/adapter_final "
             f"--label 'Qwen3-1.7B + single step GRPO ({init_run}) + multi turn GRPO' "
             f"--run-name {name} --tiers easy medium --n 50 --max-tokens 256 --out-root {out} "
-            "--dtype bfloat16",
+            f"--dtype bfloat16 {EVAL_V0}",
             t_start,
             check=False,
         )
@@ -264,7 +270,7 @@ def curriculum(
         sh(
             f"python -m train.grpo_curriculum --model {MODEL} --tier easy --init-adapter {init} "
             f"--max-new-tokens 256 --eval-every 25 --eval-episodes 20 --dtype bfloat16 "
-            f"{train_args} --out {out}/train",
+            f"{train_args} {PROMPT_V0} --out {out}/train",
             t_start,
             check=False,
         )
@@ -278,7 +284,8 @@ def curriculum(
         sh(
             f"python -m train.eval_local --model {MODEL} --adapter {out}/train/adapter_final "
             f"--label 'Qwen3-1.7B SFT + reverse curriculum GRPO' --run-name {run} "
-            f"--tiers easy medium --n 50 --max-tokens 256 --out-root {out} --dtype bfloat16",
+            f"--tiers easy medium --n 50 --max-tokens 256 --out-root {out} --dtype bfloat16 "
+            f"{EVAL_V0}",
             t_start,
             check=False,
         )

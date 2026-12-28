@@ -66,11 +66,15 @@ def _rollout(env, row, broken_every=0):
     return asyncio.run(go())
 
 
+def _load(**kwargs):
+    return rocketland_env.load_environment(
+        tier="easy", num_train_episodes=2, num_eval_episodes=3, action_mode="gimbal", **kwargs
+    )
+
+
 @pytest.fixture(scope="module")
 def env():
-    return rocketland_env.load_environment(
-        tier="easy", num_train_episodes=2, num_eval_episodes=3, action_mode="gimbal"
-    )
+    return _load(mode="train")
 
 
 def test_dataset_rows(env):
@@ -102,3 +106,31 @@ def test_fake_pd_rollout_lands_and_reward_matches(env):
 def test_broken_replies_count_as_format_errors(env):
     st = _rollout(env, env.eval_dataset[1], broken_every=4)
     assert st["metrics"]["format_error_rate"] > 0.0
+
+
+def test_eval_mode_is_the_default_and_pays_the_benchmark_score(env):
+    from rocketland.score import benchmark_score
+
+    row = env.eval_dataset[0]
+    direct = run_episode(PDController(), EASY, row["info"]["seed"])
+    default, train = _rollout(_load(), row), _rollout(env, row)
+    assert default["reward"] == pytest.approx(benchmark_score(direct))
+    assert train["reward"] == pytest.approx(train["metrics"]["training_reward"])
+    assert default["reward"] != pytest.approx(train["reward"])
+    # the same components are logged in both modes, with the same values
+    assert default["metrics"] == pytest.approx(train["metrics"])
+    m = default["metrics"]
+    assert m["benchmark_score"] == default["reward"]
+    assert {"landing", "fuel", "prediction", "calibration", "no_steering_success"} <= set(m)
+    assert m["prediction_hit_rate"] == 1.0 > m["constant_speed_hit_rate"]
+    with pytest.raises(ValueError):
+        _load(mode="score")
+
+
+def test_prompt_version_reaches_the_model():
+    def system(**kw):
+        env = rocketland_env.load_environment(num_train_episodes=1, num_eval_episodes=1, **kw)
+        return env.system_prompt
+
+    assert '"throttle": 0.8' in system(prompt_version="v0")
+    assert '"throttle": 0.8' not in system()

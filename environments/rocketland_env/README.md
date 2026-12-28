@@ -23,6 +23,8 @@ vf-eval rocketland-env -m <model> -b <base_url> -k <API_KEY_ENV> -n 20 -a '{"tie
 | `num_eval_episodes` | 200 | eval rows, from the fixed eval seeds 100000 to 100199 |
 | `max_history_turns` | 6 | recent turns kept in full, older ones squashed to one line each |
 | `action_mode` | `"tilt"` | `tilt`: the model asks for a target tilt and an autopilot moves the gimbal 20 times a second. `gimbal`: the model sets the gimbal directly, much harder |
+| `mode` | `"eval"` | what `reward` is. `eval`: the benchmark score. `train`: the training reward (experimental) |
+| `prompt_version` | `"v1"` | `v0` is the prompt used before v1.0, needed for adapters trained on it |
 
 Each row is one seeded episode. The episode ends on touchdown, out of bounds, or the tier's turn limit (15 on short, then 30, 40 or 50).
 
@@ -48,7 +50,17 @@ Anything, as long as it ends with one JSON object:
 
 `confidence` is the probability that both predictions land within 10 m and 2 m/s. Missing or broken JSON means the engine is off for that second. Out of range values are clamped.
 
-## Reward
+## Score and reward
+
+**`mode="eval"` (the default): `reward` is the benchmark score**, the number to report. A landing scores 0.875 plus 0.125 × the share of the starting fuel that is left. Everything else scores 0, soft crashes included. Predictions never change it.
+
+**`mode="train"`: `reward` is the training reward (experimental)**, for RL. Pass it when you train:
+
+```python
+env = vf.load_environment("rocketland-env", tier="easy", mode="train")
+```
+
+It also pays for soft crashes and for predictions, and those parts can be collected without landing (see the Hall of Hacks in the repo), so don't rank models by it. Its parts:
 
 | component | weight | definition |
 |---|---|---|
@@ -59,7 +71,7 @@ Anything, as long as it ends with one JSON object:
 
 Prediction and calibration only count on powered turns. Otherwise a model can switch the engine off and predict free fall, which is trivial physics, and collect most of those two terms without trying to land. Malformed turns score 0 on both. All four anti reward hacking checks are tests in the repo.
 
-Logged metrics: `success`, `format_error_rate`, `n_clamps`, `powered_turns`, `num_turns`.
+Logged in both modes: `benchmark_score`, `training_reward`, `landing`, `fuel`, `prediction`, `calibration`, `success`, `no_steering_success` (whether a pilot that never steers lands the same seed), `prediction_hit_rate`, `constant_speed_hit_rate` (what the "keeps its current speed" guess gets on the same turns), `format_error_rate`, `n_clamps`, `powered_turns`, `num_turns`.
 
 ## Baselines
 

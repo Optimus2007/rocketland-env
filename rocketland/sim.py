@@ -161,9 +161,17 @@ def autopilot_gimbal_deg(
 
 
 class RocketSim:
-    """Deterministic given (cfg, tier, seed) and the action sequence."""
+    """Deterministic given (cfg, tier, seed) and the action sequence.
 
-    def __init__(self, cfg: SimConfig, tier: TierConfig, seed: int) -> None:
+    ``substeps`` splits every physics step into that many Euler steps. The autopilot, the
+    wind and the replay trace stay on the ``cfg.dt`` grid, so only the integration error
+    changes. It exists for the dt check in VALIDITY.md; the benchmark uses 1.
+    """
+
+    def __init__(self, cfg: SimConfig, tier: TierConfig, seed: int, substeps: int = 1) -> None:
+        if substeps < 1:
+            raise ValueError("substeps must be at least 1")
+        self.substeps = substeps
         self.cfg = cfg
         self.tier = tier
         self.seed = seed
@@ -234,7 +242,11 @@ class RocketSim:
             else:
                 step_gimbal = act.gimbal_deg
             gimbal_rad = math.radians(step_gimbal)
-            self._physics_step(act.throttle, gimbal_rad)
+            for _ in range(self.substeps):
+                self._physics_step(act.throttle, gimbal_rad, self.cfg.dt / self.substeps)
+                if self.done:
+                    break
+            self.wind.step(self.cfg.dt)
             trace.append(
                 TraceStep(
                     t=self.t,
@@ -266,9 +278,8 @@ class RocketSim:
             turn=self.turn,
         )
 
-    def _physics_step(self, throttle: float, gimbal_rad: float) -> None:
+    def _physics_step(self, throttle: float, gimbal_rad: float, dt: float) -> None:
         c = self.cfg
-        dt = c.dt
         m = self.dry_mass + self.fuel
 
         thrust = throttle * self.T_max if self.fuel > 0.0 else 0.0
@@ -295,7 +306,6 @@ class RocketSim:
         self.z += self.vz * dt
         self.theta += self.omega * dt
         self.t += dt
-        self.wind.step(dt)
 
         if self.z <= 0.0:
             self._touch_down(prev)

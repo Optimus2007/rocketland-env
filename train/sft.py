@@ -26,7 +26,14 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from baselines.pd_controller import PDController
-from rocketland.config import TIERS, TRAIN_SEEDS, PromptConfig, SimConfig, TierConfig
+from rocketland.config import (
+    PROMPT_VERSIONS,
+    TIERS,
+    TRAIN_SEEDS,
+    PromptConfig,
+    SimConfig,
+    TierConfig,
+)
 from rocketland.episode import EpisodeStepper, PolicyOutput
 
 
@@ -101,7 +108,8 @@ def train(args: argparse.Namespace) -> None:
     torch.manual_seed(args.seed)
     tier = TIERS[args.tier]
     seeds = rng.sample(list(TRAIN_SEEDS), args.seeds)
-    demos, info = pd_demos(tier, seeds, confidence=args.confidence)
+    prompt_cfg = PromptConfig(prompt_version=args.prompt_version)
+    demos, info = pd_demos(tier, seeds, confidence=args.confidence, prompt_cfg=prompt_cfg)
     print(f"demos: {json.dumps(info)} [{time.time() - t0:.0f}s]", flush=True)
 
     out = Path(args.out)
@@ -192,6 +200,7 @@ def main() -> None:
     ap.add_argument("--dtype", default="bfloat16")
     ap.add_argument("--max-samples", type=int, default=0, help="cap, for smoke tests")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--prompt-version", choices=PROMPT_VERSIONS, default="v1")
     ap.add_argument("--out", required=True)
     train(ap.parse_args())
 

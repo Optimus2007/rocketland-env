@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "openenv-rocketland"
-version = "0.1.0"
+version = "1.0.0"
 description = "RocketLand for OpenEnv: an LLM is the flight computer of a landing rocket"
 requires-python = ">=3.11"
 dependencies = [
     "openenv-core[core]>=0.3.0",
-    "rocketland @ git+https://github.com/Optimus2007/rocketland-env.git",
+    "rocketland @ git+https://github.com/Optimus2007/rocketland-env.git@v1.0.0",
 ]
 
 [project.scripts]

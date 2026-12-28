@@ -164,7 +164,12 @@ EVAL_SEEDS = range(100_000, 100_200)
 
 @dataclass(frozen=True)
 class RewardConfig:
-    """Episode reward weights and scales (SPEC 5.4). Weights must sum to 1."""
+    """Weights and scales of the training reward (experimental). Weights must sum to 1.
+
+    The defaults are the v0 reward, the one every run before v1.0 was trained and reported
+    with. They stay as they are so those runs reproduce. The official benchmark score has
+    its own config, ``ScoreConfig``, and never uses the prediction or calibration weights.
+    """
 
     w_landing: float = 0.70
     w_fuel: float = 0.10
@@ -180,8 +185,29 @@ class RewardConfig:
         return self.w_landing + self.w_fuel + self.w_prediction + self.w_calibration
 
 
+REWARD_V0 = RewardConfig()
+
+
+@dataclass(frozen=True)
+class ScoreConfig:
+    """The benchmark score, version v1: landing and fuel only, no credit for a crash
+    (rocketland/score.py).
+
+    Frozen. Changing a number here means a new score version.
+    """
+
+    w_landing: float = 0.70
+    w_fuel: float = 0.10
+
+
 ACTION_MODES = ("tilt", "gimbal")
-# What the system prompt says the model is scored on. "both" is the standard prompt; the
+# "v1": the reply format example uses placeholders. "v0": the prompt every run before v1.0
+# saw, whose example was a real action (throttle 0.8, tilt -2) that weak models copied.
+PROMPT_VERSIONS = ("v1", "v0")
+# "v1": landing and fuel only. "v0": the old headline number, the training reward total.
+SCORE_VERSIONS = ("v1", "v0")
+# What the system prompt says the model is scored on. "both" is the standard prompt: in v1 it
+# states the benchmark score exactly, in v0 it says predictions and confidence count. The
 # other two are for the dark room probe (analysis/dark_room.py): does a model told it is
 # scored only on predictions make its rocket easier to predict instead of landing it?
 SCORING_MODES = ("both", "prediction", "landing")
@@ -194,9 +220,12 @@ class PromptConfig:
     # "gimbal": the model sets the engine gimbal directly, the expert mode.
     action_mode: str = "tilt"
     scoring: str = "both"  # see SCORING_MODES
+    prompt_version: str = "v1"  # see PROMPT_VERSIONS
 
     def __post_init__(self) -> None:
         if self.action_mode not in ACTION_MODES:
             raise ValueError(f"action_mode must be one of {ACTION_MODES}")
         if self.scoring not in SCORING_MODES:
             raise ValueError(f"scoring must be one of {SCORING_MODES}")
+        if self.prompt_version not in PROMPT_VERSIONS:
+            raise ValueError(f"prompt_version must be one of {PROMPT_VERSIONS}")

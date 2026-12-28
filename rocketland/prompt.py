@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
-from rocketland.config import SimConfig, TierConfig
+from rocketland.config import PROMPT_VERSIONS, ScoreConfig, SimConfig, TierConfig
 from rocketland.sim import State
 
 SCORING_TEXT = {
@@ -24,11 +24,53 @@ SCORING_TEXT = {
 }
 
 
+def scoring_text(scoring: str = "both", version: str = "v1") -> str:
+    """The sentence that tells the model what counts.
+
+    The standard v1 text is the benchmark score, with its numbers read from the config. The
+    other two scoring modes are the dark room probe's and are the same in both versions.
+    """
+    if version == "v0" or scoring != "both":
+        return SCORING_TEXT[scoring]
+    c = ScoreConfig()
+    total = c.w_landing + c.w_fuel
+    return (
+        f"Your score comes only from how the flight ends. A landing scores "
+        f"{c.w_landing / total:g} plus {c.w_fuel / total:g} times the share of your starting "
+        "fuel that is left. Crashing, however softly, flying away, tipping over and running out "
+        "of time all score 0. Predictions are required every turn and reported as a "
+        "diagnostic, but they don't count toward the score."
+    )
+
+
+def reply_example(action_mode: str = "tilt", version: str = "v1") -> str:
+    """The JSON shown under "Reply format".
+
+    v0 showed a real action, and weak models copied it word for word every turn. v1 shows
+    placeholders: there is no number to copy, and copying the line as it stands is not
+    valid JSON, so it counts as a format error instead of passing for a decision.
+    """
+    if version not in PROMPT_VERSIONS:
+        raise ValueError(f"prompt version must be one of {PROMPT_VERSIONS}")
+    steer_key = "tilt_deg" if action_mode == "tilt" else "gimbal_deg"
+    if version == "v0":
+        steer = "-2.0" if action_mode == "tilt" else "-0.3"
+        return (
+            '{"predict": {"alt_m": 280.0, "vz_mps": -30.0, "confidence": 0.7}, '
+            f'"throttle": 0.8, "{steer_key}": {steer}}}'
+        )
+    return (
+        '{"predict": {"alt_m": <number>, "vz_mps": <number>, "confidence": <0 to 1>}, '
+        f'"throttle": <0 to 1>, "{steer_key}": <number>}}'
+    )
+
+
 def system_prompt(
     cfg: SimConfig | None = None,
     action_mode: str = "tilt",
     max_turns: int | None = None,
     scoring: str = "both",
+    version: str = "v1",
 ) -> str:
     c = cfg or SimConfig()
     m_full = c.dry_mass + c.fuel_capacity
@@ -60,7 +102,6 @@ def system_prompt(
             f"* tilt_deg: the tilt you want, -{lim:.0f} to +{lim:.0f} degrees. "
             "Positive means lean right, 0 means upright."
         )
-        steer_example = '"tilt_deg": -2.0'
     else:
         steering = (
             "* Leaning right while the engine burns pushes you right.\n"
@@ -74,7 +115,7 @@ def system_prompt(
             f"* gimbal_deg: -{c.max_gimbal_deg:.0f} to +{c.max_gimbal_deg:.0f}. "
             "With the engine off, gimbal does nothing."
         )
-        steer_example = '"gimbal_deg": -0.3'
+    fill_in = "" if version == "v0" else "\nReplace every <...> with your own number."
     return f"""You are the flight computer of a small rocket coming down to land. Land it on the pad at x = 0, softly and upright.
 
 How the world works
@@ -97,11 +138,11 @@ A landing succeeds if, at the moment of touchdown, all of these hold
 Anything else on touchdown is a crash. Flying away or tipping over past 90 degrees also fails.{time_rule}
 
 Predictions
-Before each action, predict the altitude (alt_m) and vertical speed (vz_mps) the rocket will have {dt:.0f} s from now, after your action. Also give confidence: your probability, from 0 to 1, that BOTH come out within {c.pred_tol_alt:.0f} m and {c.pred_tol_vz:.0f} m/s of the truth. {SCORING_TEXT[scoring]} Predictions never change the physics. Each turn tells you how your last prediction did (error = predicted minus actual).
+Before each action, predict the altitude (alt_m) and vertical speed (vz_mps) the rocket will have {dt:.0f} s from now, after your action. Also give confidence: your probability, from 0 to 1, that BOTH come out within {c.pred_tol_alt:.0f} m and {c.pred_tol_vz:.0f} m/s of the truth. {scoring_text(scoring, version)} Predictions never change the physics. Each turn tells you how your last prediction did (error = predicted minus actual).
 
 Reply format
 Think briefly, about 150 tokens or fewer. Then end your reply with exactly one JSON object and nothing after it:
-{{"predict": {{"alt_m": 280.0, "vz_mps": -30.0, "confidence": 0.7}}, "throttle": 0.8, {steer_example}}}
+{reply_example(action_mode, version)}{fill_in}
 If the JSON is missing or broken, the engine is off for that turn."""
 
 

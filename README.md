@@ -30,23 +30,25 @@ Three models have flown it, and each one failed in its own way:
 
 A fair warning about predictions: Gemini's look great (within 1 m) but mostly because a hovering rocket is easy to predict. The guess "it keeps its current speed" is right 79% of the time on those same turns, against Gemini's 89%. So every prediction number in this repo sits next to that "nothing changes" baseline. A model only gets credit for understanding the physics if it beats it.
 
-These are small samples (20 flights each for Gemini and gpt-oss-20b, 15 for gpt-oss-120b, easy tier, free API tiers), so treat them as first observations, not rankings. Every number is in `results/`, and you can watch the flights with the model's reasoning in the [viewer](https://optimus2007.github.io/rocketland-env/).
+These are small samples (20 flights each for Gemini and gpt-oss-20b, 15 for gpt-oss-120b, easy tier, free API tiers), so treat them as first observations, not rankings. None of the three landed a flight. The [no steering baseline](#benchmark-score), a script that slows down but never steers, lands 5 of the same 20 starts and 3 of the same 15, so all three are below it. Every number is in `results/`, and you can watch the flights with the model's reasoning in the [viewer](https://optimus2007.github.io/rocketland-env/).
 
 ## Training a small model
 
 Can a small open model learn to fly this? I trained Qwen3 1.7B (LoRA adapter, two free Kaggle T4 GPUs) on the short tier, then flew all three versions on the same 100 held out starts:
 
-| Qwen3 1.7B | landed (95% CI) | what happened | predictions within tolerance | average error, altitude / vertical speed |
-|---|---|---|---|---|
-| no training | 0 of 100 (0 to 0) | ran out of time 100 | 0% | 63.8 m / 9.96 m/s |
-| copied the scripted pilot | 4 of 100 (1 to 8) | crashed 73, ran out of time 23 | 74% | 3.3 m / 2.40 m/s |
-| copied, then 40 steps of GRPO | 2 of 100 (0 to 5) | crashed 96, ran out of time 2 | 69% | 2.1 m / 1.44 m/s |
+| Qwen3 1.7B | landed (95% CI) | no steering, same starts | what happened | predictions within tolerance | average error, altitude / vertical speed |
+|---|---|---|---|---|---|
+| no training | 0 of 100 (0 to 0) | 79 of 100 | ran out of time 100 | 0% | 63.8 m / 9.96 m/s |
+| copied the scripted pilot | 4 of 100 (1 to 8) | 79 of 100 | crashed 73, ran out of time 23 | 74% | 3.3 m / 2.40 m/s |
+| copied, then 40 steps of GRPO | 2 of 100 (0 to 5) | 79 of 100 | crashed 96, ran out of time 2 | 69% | 2.1 m / 1.44 m/s |
+
+**All three are far below the no steering baseline.** Every short start is already above the pad, so a script that only slows down lands 79 of these 100. The landings below don't show that the model can steer, or even that it can slow down reliably. I built that baseline after these runs.
 
 What happened, step by step:
 
 * **GRPO alone learned nothing.** The untrained model wrote almost the same reply every turn, even at temperature 1: throttle 0.8 and tilt -2 (copied from the example in the prompt), and a prediction that the rocket would stay exactly where it was. It climbed until time ran out, every time. GRPO learns by comparing 8 tries at the same flight, and 8 identical tries that all time out give it nothing to compare. The one thing it did learn was to say it was 0% sure. Its calibration score went from 0.80 to 0.97 over 40 steps, while landing stayed at zero. That's honest (it really was always wrong) but it isn't flying.
-* **Copying the scripted pilot first fixed that.** I flew the scripted controller through the exact same text interface on 300 training starts (3,500 turns, all landed) and fine tuned on its replies. That one step took predictions from useless to within tolerance 74% of the time (the "nothing changes" guess gets 23% on the same turns), and the model landed for the first time, in 4 of 100 flights.
-* **GRPO on top made it a better forecaster, not a better pilot.** After 40 more steps its average errors were about a third smaller (2.4 down to 1.44 m/s on vertical speed). It also stopped running out of time (23 timeouts down to 2), because a crash earns a little partial credit and a timeout earns none. But it crashed instead of landing, and 2 landings against 4 is within noise. Fewer of its predictions fell inside tolerance (74% to 69%) even though the average error shrank, and I haven't dug into why yet.
+* **Copying the scripted pilot first fixed that.** I flew the scripted controller through the exact same text interface on 300 training starts (3,500 turns, all landed) and fine tuned on its replies. That one step took predictions from useless to within tolerance 74% of the time (the "nothing changes" guess gets 23% on the same turns), and the model landed for the first time, in 4 of 100 flights (no steering: 79 of 100).
+* **GRPO on top made it a better forecaster, not a better pilot.** After 40 more steps its average errors were about a third smaller (2.4 down to 1.44 m/s on vertical speed). It also stopped running out of time (23 timeouts down to 2), because a crash earns a little partial credit and a timeout earns none. But it crashed instead of landing, and 2 landings against 4 is within noise (no steering: 79). Fewer of its predictions fell inside tolerance (74% to 69%) even though the average error shrank, and I haven't dug into why yet.
 * **Confidence never moved.** It copied 0.8 from the scripted pilot's replies and kept saying 0.8 after GRPO, so the calibration part of the reward didn't teach it anything in 40 steps.
 
 So with this budget (about 1.6 hours of fine tuning and 5.5 hours of GRPO on free GPUs), flying and predicting behaved like separate skills: training improved one and not the other. The training metrics for both runs are in `results/m3_training/`, and you can watch the flights in the [viewer](https://optimus2007.github.io/rocketland-env/).
@@ -69,6 +71,7 @@ In December I tried a second way of training Qwen3 1.7B, this time one decision 
 |---|---|---|---|---|---|---|---|
 | scripted controller | 98 | 2 | 0 | 0 | 0 | 100% (asks the sim) | 28.7% easy, 45.7% medium |
 | random actions | 0 | 0 | 0 | 100 | 0 | 9.4% easy, 5.6% medium | 25.2% easy, 24.5% medium |
+| no steering | 22 (all on easy) | 78 | 0 | 0 | 0 | not compared | not compared |
 | Qwen3-1.7B untrained | 0 | 0 | 100 | 0 | 0 | 0.4% easy, 0.3% medium | 0.7% easy, 0.9% medium |
 | A: GRPO, all rewards | 0 | 100 | 0 | 0 | 0 | 92.2% easy, 98.4% medium | 100.0% on both |
 | B: GRPO, no prediction reward | 0 | 1 | 99 | 0 | 0 | 0.3% easy, 0.2% medium | 0.9% easy, 1.0% medium |
@@ -77,6 +80,8 @@ In December I tried a second way of training Qwen3 1.7B, this time one decision 
 | E: A's rewards, advantages scaled per step | 0 | 100 | 0 | 0 | 0 | 44.1% easy, 42.1% medium | 14.7% easy, 39.1% medium |
 | R2: SFT, then a reverse curriculum (landing reward only) | 1 | 33 | 0 | 0 | 66 | 18.5% easy, 4.1% medium | 46.6% easy, 19.2% medium |
 | R3: R2, then a lower bar to move on and more credit for soft crashes | 0 | 1 | 0 | 0 | 99 | 4.5% easy, 1.2% medium | 67.7% easy, 62.3% medium |
+
+**Over the 100 flights, every trained model here lands less often than no steering**, which gets 22 of the 50 easy flights and 0 of the 50 medium ones. That includes R2 with its 1 landing.
 
 ![untrained vs trained on the same start](results/rl/untrained_vs_trained.gif)
 
@@ -94,16 +99,16 @@ Four follow up runs the same night on a $40 Modal budget, one more (R2) the next
 * **D: pay prediction and confidence only for beating the constant speed guess**, so "nothing changes" earns zero. It worked against A's shortcut (none of D's predictions is that guess) and then found the mirror image. Because the score is relative to the guess, D made the guess bad instead of predicting well: it went to throttle 0.9 so its speed changes by almost 13 m/s every second, and the guess's error on held out moments tripled (4.76 to 14.18 m/s). Its own hits fell to about 4% on real flights and it flew away in 99 of 100.
 * **E: A's rewards, but advantages scaled once per training step instead of once per group.** It slowed the hack down and didn't stop it. On held out moments it slid toward the same constant speed trick as A, and on real flights it crashed all 100, harder than A (about 50 m/s).
 * **F: D's reward plus a 3 second action hold plus E's scaling.** It was heading the same way as D (throttle and the guess's error both going up) when the budget ran out at step 97, before any full flights.
-* **R: reverse curriculum.** This time I started from the SFT model, not from A. The scripted controller flies most of the way down and hands over to the model a few seconds before touchdown, starting at 3 s and moving earlier once the model lands half its training flights. The reward is landing and fuel only. It's the first run where training flights actually land: 87% at 3 s, and at 5 s GRPO took it from 8% to 54%. At 8 s it stalled at 0 to 14% until the budget ran out after 54 steps, and it didn't land any full flights on its own (1 of 20 at its best check).
-* **R2: the same curriculum in smaller steps** (5, 6, 7, 8 s and on), on two free Kaggle T4s, starting from R's 5 s checkpoint. It relearned 5 s (39% to 70% of training flights landed) and then stalled again at 6 s (8% to 37% for 14 steps). T4s are slow here, 25 minutes a step, so 9.5 hours bought only 21 steps. On its own it landed **1 of 100 full flights** (easy seed 100032, touching down at 1.34 m/s, 0.36 m from the centre), the first landing on easy by a language model in this repo. The rest show what it learned and what it didn't: it brakes like the scripted controller, with no sign of A's or D's shortcuts, but it brakes too hard. 66 flights stopped coming down too early (lowest point median 53 m) and drifted back up until time ran out, and 33 crashed (median 12.8 m/s). It was never paid for predictions and they show it: 18.5% hits on easy against 46.6% for the constant speed guess.
+* **R: reverse curriculum.** This time I started from the SFT model, not from A. The scripted controller flies most of the way down and hands over to the model a few seconds before touchdown, starting at 3 s and moving earlier once the model lands half its training flights. The reward is landing and fuel only. It's the first run where training flights actually land: 87% at 3 s, and at 5 s GRPO took it from 8% to 54%. At 8 s it stalled at 0 to 14% until the budget ran out after 54 steps, and it didn't land any full flights on its own (1 of 20 at its best check; no steering lands 5 of those 20). The training landings are below no steering too: from the same kind of handover it lands 100% at 3 s, 99% at 5 s and 48% at 8 s.
+* **R2: the same curriculum in smaller steps** (5, 6, 7, 8 s and on), on two free Kaggle T4s, starting from R's 5 s checkpoint. It relearned 5 s (39% to 70% of training flights landed) and then stalled again at 6 s (8% to 37% for 14 steps; no steering lands 88% from there). T4s are slow here, 25 minutes a step, so 9.5 hours bought only 21 steps. On its own it landed **1 of 100 full flights** (easy seed 100032, touching down at 1.34 m/s, 0.36 m from the centre), the first landing on easy by a language model in this repo. That is below the no steering baseline, which lands 22 of the same 100 flights, this seed included, so it isn't evidence of steering. The rest show what it learned and what it didn't: it brakes like the scripted controller, with no sign of A's or D's shortcuts, but it brakes too hard. 66 flights stopped coming down too early (lowest point median 53 m) and drifted back up until time ran out, and 33 crashed (median 12.8 m/s). It was never paid for predictions and they show it: 18.5% hits on easy against 46.6% for the constant speed guess.
 
-* **R3: R2 with a lower bar and a softer crash penalty**, one H100 on Modal for 3.6 hours (at most $17.84 of credit). It started from R2's final adapter at 6 s, moved on once it landed 30% of training flights (instead of 50%), and a crash at 3.5 m/s now scores about 6 times a crash at 12.8 m/s. The lower bar did its job in training: it got through 6 s in 10 steps and through 7 s after 51, and reached 8 s. On full flights it got worse: **0 of 100 landed**, 99 ran out of time. It now stops coming down even higher (lowest point median 102 m against R2's 53 m) and floats back up. Making soft crashes worth more didn't help, because hovering until time runs out still scores 0 just like before, and the model never got close enough to the ground for a soft crash to happen.
+* **R3: R2 with a lower bar and a softer crash penalty**, one H100 on Modal for 3.6 hours (at most $17.84 of credit). It started from R2's final adapter at 6 s, moved on once it landed 30% of training flights (instead of 50%), and a crash at 3.5 m/s now scores about 6 times a crash at 12.8 m/s. The lower bar did its job in training: it got through 6 s in 10 steps and through 7 s after 51, and reached 8 s. On full flights it got worse: **0 of 100 landed** (no steering: 22), 99 ran out of time. It now stops coming down even higher (lowest point median 102 m against R2's 53 m) and floats back up. Making soft crashes worth more didn't help, because hovering until time runs out still scores 0 just like before, and the model never got close enough to the ground for a soft crash to happen.
 
 ![R2 lands a full easy flight on its own](results/rl/r2_landing.gif)
 
 ![curriculum](results/rl/curriculum.png)
 
-**So far:** the prediction reward gets gamed either way: if you pay for accuracy the model makes the world easy to predict, and if you pay for beating a simple guess it makes the guess fail. The fix I'd try next is scoring predictions on states the model didn't choose, so it can't steer them. The curriculum is the only thing that pushed GRPO towards flying whole flights, and R2's single landing (1 of 100) is the first sign of it. R3 showed the limit of the idea as it stands: the model only ever trains on the last 6 to 8 seconds, already low and slow, and it carries "brake hard" up to 300 m, where it stops the rocket far too early. Getting through more handover levels made full flights worse, not better.
+**So far:** the prediction reward gets gamed either way: if you pay for accuracy the model makes the world easy to predict, and if you pay for beating a simple guess it makes the guess fail. The fix I'd try next is scoring predictions on states the model didn't choose, so it can't steer them. The curriculum is the only thing that pushed GRPO towards flying whole flights, and R2's single landing (1 of 100, against 22 for no steering) is the first sign of it, and a weak one. R3 showed the limit of the idea as it stands: the model only ever trains on the last 6 to 8 seconds, already low and slow, and it carries "brake hard" up to 300 m, where it stops the rocket far too early. Getting through more handover levels made full flights worse, not better.
 
 Charts: [reward curves](results/rl/reward_curves.png), [how each flight ended](results/rl/landing_rates.png), [calibration](results/rl/calibration.png), [curriculum](results/rl/curriculum.png). Every failure mode with an example flight: [results/rl/failure_examples.md](results/rl/failure_examples.md). Compute and cost: [docs/rl/compute.md](docs/rl/compute.md).
 
@@ -121,6 +126,7 @@ You need [uv](https://docs.astral.sh/uv/).
 git clone https://github.com/Optimus2007/rocketland-env && cd rocketland-env
 uv sync --all-extras
 uv run python scripts/run_baseline.py --policy pd_tilt --tiers easy   # the scripted controller, 200 flights
+uv run pytest                                                         # physics, scoring and the cheat suite
 ```
 
 Fly any model with an OpenAI compatible API. Groq and Google AI Studio both have free tiers that work:
@@ -132,6 +138,8 @@ uv run python -m baselines.eval_api \
     --api-key-env GEMINI_API_KEY --model gemini-flash-lite-latest --tier easy --n 20 --rpm 10
 uv run python -m analysis.make_tables     # adds it to the table below
 ```
+
+New runs use the v1 prompt and the v1 benchmark score, and every results file carries a short fingerprint of the setup it was made with. Everything below that was flown before v1.0 used v0 of both. To redo one of those, add `--prompt-version v0 --score-version v0`. What changed is in the [changelog](CHANGELOG.md).
 
 Every reply is cached in `runs/api_cache`, so a run that stops on a rate limit picks up where it left off. A local model on a Linux GPU works too, through vLLM (`pip install vllm` first):
 
@@ -153,6 +161,8 @@ prime env install optimus2007/rocketland-env   # or, from this repo: uv pip inst
 vf-eval rocketland-env -m <model> -b <base_url> -k <API_KEY_ENV> -n 20 -a '{"tier": "easy"}'
 ```
 
+By default `reward` is the benchmark score there. To train on the training reward, pass `mode="train"`.
+
 And as an [OpenEnv](https://github.com/meta-pytorch/OpenEnv) environment: a small server where `reset` starts a seeded flight and `step` takes the model's reply as text. Same simulator, parser and reward, and a test checks a flight through it matches the core one exactly. Details in [`openenv_wrapper/`](openenv_wrapper):
 
 ```bash
@@ -164,7 +174,8 @@ The trained adapters are on [Hugging Face](https://huggingface.co/kungfupanda12/
 
 ```bash
 hf download kungfupanda12/rocketland-qwen3-1.7b --local-dir rocketland-lora
-uv run python -m train.eval_local --model Qwen/Qwen3-1.7B --adapter rocketland-lora --tiers short --n 100
+uv run python -m train.eval_local --model Qwen/Qwen3-1.7B --adapter rocketland-lora --tiers short --n 100 \
+    --prompt-version v0 --score-version v0   # the prompt these adapters were trained on
 ```
 
 ## How it works
@@ -215,9 +226,32 @@ Broken or missing JSON means the engine is off for that second. Only the last 6 
 
 `short` exists for training small models on a small GPU. Train seeds are 0 to 9999, eval seeds are 100000 to 100199 (`rocketland/eval_seeds.json`), and nothing was tuned on eval seeds.
 
-### Reward
+### Benchmark score
 
-Between 0 and 1, for RL training:
+**Use medium as the headline tier.** No steering lands about 0% there (1 of 200), so a landing rate clearly above that needs real steering, while on short and easy much of it comes for free.
+
+The number to report for a model, between 0 and 1. Only how the flight ended counts:
+
+* A landing scores 0.875 plus 0.125 × the share of the starting fuel that is left.
+* A crash, however soft, scores 0. So does flying off, tipping over or running out of time.
+
+The v1 prompt tells the model exactly that. Predictions never count here. They get their own diagnostic next to the score: hit rate, the constant speed guess's hit rate on the same turns, the difference with a 95% CI, and calibration error (ECE).
+
+Landing rates get a reference too. The **no steering** baseline ([`baselines/no_steering.py`](baselines/no_steering.py)) comes down softly, never leans and ignores the pad. On the 200 eval seeds it lands 81.0% of short, 38.0% of easy, 0.5% of medium and 0.0% of hard flights, because every short start and about half the easy ones are already above the pad. Every v1 results file has its landing rate on the same seeds, and a model only shows it can steer if it beats that.
+
+The code is [`rocketland/score.py`](rocketland/score.py), and what the benchmark does and doesn't measure is in [VALIDITY.md](VALIDITY.md).
+
+### Hall of Hacks
+
+My own training runs found two ways to collect reward without flying (A held its speed constant so the future was easy to predict, D did the opposite). So known cheats are now scripted policies in [`baselines/cheats.py`](baselines/cheats.py). They go through the same prompt and parser as a model, and the tests check that they score nothing. The full table is in [`results/hall_of_hacks.md`](results/hall_of_hacks.md), and you can rebuild it on a laptop in a few seconds with `uv run python scripts/hall_of_hacks.py`.
+
+All eight score 0 on the benchmark, against 0.95 for the scripted controller. The table also has the no steering baseline, so you can see how much of a landing rate comes for free.
+
+Found another one? Open an issue or a PR with a policy that scores well without really landing. If it works, you get credited in the table and I patch it.
+
+### Training reward (experimental)
+
+Between 0 and 1, for RL training. Not the benchmark score: it pays for predictions, it gives partial credit for soft crashes, and five of the eight cheats above earn more from it than random flying does.
 
 | part | weight | how it's scored |
 |---|---|---|
@@ -235,46 +269,46 @@ Prediction and calibration only count on turns where the engine is burning. Befo
 
 ## Results
 
-Generated by `analysis/make_tables.py` from the files in `results/`, with 95% bootstrap confidence intervals over flights. "Predictions within tolerance" means within 10 m and 2 m/s. The scripted controller's predictions come from asking the simulator directly, so its 100% is a ceiling, not a skill. The full table with every reward part is in [`results/results_table.md`](results/results_table.md), and [`results/flight_notes.json`](results/flight_notes.json) has per flight details and the model quotes word for word.
+Generated by `analysis/make_tables.py` from the files in `results/`, with 95% bootstrap confidence intervals over flights. "Predictions within tolerance" means within 10 m and 2 m/s. The scripted controller's predictions come from asking the simulator directly, so its 100% is a ceiling, not a skill. "No steering, same flights" is how often the [no steering baseline](#benchmark-score) lands the same seeds. Every language model in these tables is below it. The full table with every reward part is in [`results/results_table.md`](results/results_table.md), and [`results/flight_notes.json`](results/flight_notes.json) has per flight details and the model quotes word for word.
 
 <!-- results:start -->
 **short**
 
-| pilot | flights | landed % (95% CI) | what happened | predictions within tolerance | same, for the "nothing changes" guess |
-|---|---|---|---|---|---|
-| random | 200 | 0.0 (0.0 to 0.0) | lost control 193/200, crashed 7/200 | 14.3% | 24.4% |
-| scripted controller (gimbal) | 200 | 100.0 (100.0 to 100.0) | landed 200/200 | 100.0% | 34.8% |
-| scripted controller (tilt) | 200 | 100.0 (100.0 to 100.0) | landed 200/200 | 100.0% | 34.7% |
-| Qwen3-1.7B, no training (tilt, T=0.7) | 100 | 0.0 (0.0 to 0.0) | ran out of time 100/100 | 0.0% | 0.0% |
-| Qwen3-1.7B + copy scripted pilot (tilt, T=0.7) | 100 | 4.0 (1.0 to 8.0) | crashed 73/100, ran out of time 23/100, landed 4/100 | 73.9% | 23.2% |
-| Qwen3-1.7B + copy + GRPO (tilt, T=0.7) | 100 | 2.0 (0.0 to 5.0) | crashed 96/100, landed 2/100, ran out of time 2/100 | 68.9% | 28.1% |
+| pilot | flights | landed % (95% CI) | no steering, same flights % | what happened | predictions within tolerance | same, for the "nothing changes" guess |
+|---|---|---|---|---|---|---|
+| random | 200 | 0.0 (0.0 to 0.0) | 81.0 | lost control 193/200, crashed 7/200 | 14.3% | 24.4% |
+| scripted controller (gimbal) | 200 | 100.0 (100.0 to 100.0) | 81.0 | landed 200/200 | 100.0% | 34.8% |
+| scripted controller (tilt) | 200 | 100.0 (100.0 to 100.0) | 81.0 | landed 200/200 | 100.0% | 34.7% |
+| Qwen3-1.7B, no training (tilt, T=0.7) | 100 | 0.0 (0.0 to 0.0) | 79.0 | ran out of time 100/100 | 0.0% | 0.0% |
+| Qwen3-1.7B + copy scripted pilot (tilt, T=0.7) | 100 | 4.0 (1.0 to 8.0) | 79.0 | crashed 73/100, ran out of time 23/100, landed 4/100 | 73.9% | 23.2% |
+| Qwen3-1.7B + copy + GRPO (tilt, T=0.7) | 100 | 2.0 (0.0 to 5.0) | 79.0 | crashed 96/100, landed 2/100, ran out of time 2/100 | 68.9% | 28.1% |
 
 **easy**
 
-| pilot | flights | landed % (95% CI) | what happened | predictions within tolerance | same, for the "nothing changes" guess |
-|---|---|---|---|---|---|
-| random | 200 | 0.0 (0.0 to 0.0) | lost control 199/200, crashed 1/200 | 8.5% | 24.7% |
-| scripted controller (gimbal) | 200 | 100.0 (100.0 to 100.0) | landed 200/200 | 100.0% | 30.7% |
-| scripted controller (tilt) | 200 | 100.0 (100.0 to 100.0) | landed 200/200 | 100.0% | 30.2% |
-| gemini-flash-lite-latest (tilt, T=0.7) | 20 | 0.0 (0.0 to 0.0) | ran out of time 20/20 | 89.0% | 78.8% |
-| openai/gpt-oss-120b (gimbal, T=0.7) | 15 | 0.0 (0.0 to 0.0) | lost control 15/15 | 54.3% | 28.7% |
-| openai/gpt-oss-20b (tilt, T=0.7) | 20 | 0.0 (0.0 to 0.0) | crashed 20/20 | 76.8% | 7.1% |
+| pilot | flights | landed % (95% CI) | no steering, same flights % | what happened | predictions within tolerance | same, for the "nothing changes" guess |
+|---|---|---|---|---|---|---|
+| random | 200 | 0.0 (0.0 to 0.0) | 38.0 | lost control 199/200, crashed 1/200 | 8.5% | 24.7% |
+| scripted controller (gimbal) | 200 | 100.0 (100.0 to 100.0) | 38.0 | landed 200/200 | 100.0% | 30.7% |
+| scripted controller (tilt) | 200 | 100.0 (100.0 to 100.0) | 38.0 | landed 200/200 | 100.0% | 30.2% |
+| gemini-flash-lite-latest (tilt, T=0.7) | 20 | 0.0 (0.0 to 0.0) | 25.0 | ran out of time 20/20 | 89.0% | 78.8% |
+| openai/gpt-oss-120b (gimbal, T=0.7) | 15 | 0.0 (0.0 to 0.0) | 20.0 | lost control 15/15 | 54.3% | 28.7% |
+| openai/gpt-oss-20b (tilt, T=0.7) | 20 | 0.0 (0.0 to 0.0) | 25.0 | crashed 20/20 | 76.8% | 7.1% |
 
 **medium**
 
-| pilot | flights | landed % (95% CI) | what happened | predictions within tolerance | same, for the "nothing changes" guess |
-|---|---|---|---|---|---|
-| random | 200 | 0.0 (0.0 to 0.0) | lost control 199/200, crashed 1/200 | 6.1% | 23.5% |
-| scripted controller (gimbal) | 200 | 97.5 (95.0 to 99.5) | landed 195/200, crashed 5/200 | 100.0% | 44.6% |
-| scripted controller (tilt) | 200 | 98.5 (96.5 to 100.0) | landed 197/200, crashed 3/200 | 100.0% | 46.3% |
+| pilot | flights | landed % (95% CI) | no steering, same flights % | what happened | predictions within tolerance | same, for the "nothing changes" guess |
+|---|---|---|---|---|---|---|
+| random | 200 | 0.0 (0.0 to 0.0) | 0.5 | lost control 199/200, crashed 1/200 | 6.1% | 23.5% |
+| scripted controller (gimbal) | 200 | 97.5 (95.0 to 99.5) | 0.5 | landed 195/200, crashed 5/200 | 100.0% | 44.6% |
+| scripted controller (tilt) | 200 | 98.5 (96.5 to 100.0) | 0.5 | landed 197/200, crashed 3/200 | 100.0% | 46.3% |
 
 **hard**
 
-| pilot | flights | landed % (95% CI) | what happened | predictions within tolerance | same, for the "nothing changes" guess |
-|---|---|---|---|---|---|
-| random | 200 | 0.0 (0.0 to 0.0) | lost control 200/200 | 5.0% | 31.1% |
-| scripted controller (gimbal) | 200 | 45.5 (38.5 to 52.0) | crashed 109/200, landed 91/200 | 100.0% | 51.3% |
-| scripted controller (tilt) | 200 | 50.5 (44.0 to 57.0) | landed 101/200, crashed 99/200 | 100.0% | 52.1% |
+| pilot | flights | landed % (95% CI) | no steering, same flights % | what happened | predictions within tolerance | same, for the "nothing changes" guess |
+|---|---|---|---|---|---|---|
+| random | 200 | 0.0 (0.0 to 0.0) | 0.0 | lost control 200/200 | 5.0% | 31.1% |
+| scripted controller (gimbal) | 200 | 45.5 (38.5 to 52.0) | 0.0 | crashed 109/200, landed 91/200 | 100.0% | 51.3% |
+| scripted controller (tilt) | 200 | 50.5 (44.0 to 57.0) | 0.0 | landed 101/200, crashed 99/200 | 100.0% | 52.1% |
 <!-- results:end -->
 
 ### The scripted controller
@@ -306,7 +340,7 @@ Hard tops out around half for any controller. To touch down you need less than 5
 
 ## Limitations
 
-2D only, simplified physics, text only (no images), one decision per second, and an autopilot that does the fine balancing in the default mode. The LLM samples so far are small and come from free API tiers. The eval set is 200 seeds per tier.
+The full list is in [VALIDITY.md](VALIDITY.md). In short: 2D only, simplified physics, text only (no images), one decision per second, and an autopilot that does the fine balancing in the default mode. The LLM samples so far are small and come from free API tiers. The eval set is 200 seeds per tier.
 
 ## What's next
 
@@ -322,6 +356,7 @@ Hard tops out around half for any controller. To touch down you need less than 5
   author = {Raj, Aditya},
   title = {RocketLand: an LLM as the flight computer of a landing rocket},
   year = {2026},
+  version = {1.0.0},
   url = {https://github.com/Optimus2007/rocketland-env}
 }
 ```
