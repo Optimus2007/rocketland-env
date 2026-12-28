@@ -50,6 +50,19 @@ Anything, as long as it ends with one JSON object:
 
 `confidence` is the probability that both predictions land within 10 m and 2 m/s. Missing or broken JSON means the engine is off for that second. Out of range values are clamped.
 
+## Which tier to report
+
+**Use medium as the headline tier.** The no steering baseline, a script that comes down softly but never leans and ignores the pad, lands about 0% there, so a landing rate clearly above that needs real steering. On the 200 eval seeds per tier it lands:
+
+| tier | no steering lands | scripted controller lands (tilt mode) |
+|---|---|---|
+| short | 81.0% | 100.0% |
+| easy | 38.0% | 100.0% |
+| medium | 0.5% | 98.5% |
+| hard | 0.0% | 50.5% |
+
+The default tier is `easy`, so pass `{"tier": "medium"}` for a number to report, and read any landing rate next to `no_steering_success`.
+
 ## Score and reward
 
 **`mode="eval"` (the default): `reward` is the benchmark score**, the number to report. A landing scores 0.875 plus 0.125 × the share of the starting fuel that is left. Everything else scores 0, soft crashes included. Predictions never change it.
@@ -72,6 +85,10 @@ It also pays for soft crashes and for predictions, and those parts can be collec
 Prediction and calibration only count on powered turns. Otherwise a model can switch the engine off and predict free fall, which is trivial physics, and collect most of those two terms without trying to land. Malformed turns score 0 on both. All four anti reward hacking checks are tests in the repo.
 
 Logged in both modes: `benchmark_score`, `training_reward`, `landing`, `fuel`, `prediction`, `calibration`, `success`, `no_steering_success` (whether a pilot that never steers lands the same seed), `prediction_hit_rate`, `constant_speed_hit_rate` (what the "keeps its current speed" guess gets on the same turns), `format_error_rate`, `n_clamps`, `powered_turns`, `num_turns`.
+
+## Hall of Hacks
+
+Eight known cheats (never lighting the engine, hovering until time runs out, making the future easy to predict and so on) are scripted policies in the repo. All of them score 0 on the benchmark, and tests check that. The table is in [`results/hall_of_hacks.md`](https://github.com/Optimus2007/rocketland-env/blob/main/results/hall_of_hacks.md).
 
 ## Baselines
 
