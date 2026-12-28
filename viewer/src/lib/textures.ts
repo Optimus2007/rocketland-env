@@ -1,4 +1,5 @@
-// Textures drawn in code with a 2D canvas, so the site loads no image files.
+// Textures drawn in code with a 2D canvas: particles, pad markings and the plain ground
+// that shows until the photo textures arrive (or if they never do).
 
 import * as THREE from "three";
 
@@ -75,57 +76,132 @@ export function groundTexture(): THREE.Texture {
   return t;
 }
 
-/** Concrete landing pad seen from above: ring, H, scorch mark and panel joints. */
-export function padTexture(): THREE.Texture {
-  const size = 1024;
+/** A lumpy smoke puff, so particles don't look like round dots. Only alpha varies. */
+export function puffTexture(): THREE.Texture {
+  const size = 128;
+  const [c, g] = canvas(size);
+  const r = rng(23);
+  const m = size / 2;
+  for (let i = 0; i < 70; i++) {
+    const a = r() * Math.PI * 2;
+    const d = Math.sqrt(r()) * size * 0.27;
+    const x = m + Math.cos(a) * d;
+    const y = m + Math.sin(a) * d;
+    const rad = Math.min(size * (0.08 + r() * 0.16), m - d - 1);
+    const grad = g.createRadialGradient(x, y, 0, x, y, rad);
+    grad.addColorStop(0, "rgba(255,255,255,0.2)");
+    grad.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, size, size);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** One concrete slab with a joint around it; tiles into the apron. Uses the photo if it's there. */
+export function slabTexture(photo: THREE.Texture | null): THREE.Texture {
+  const size = 512;
+  const [c, g] = canvas(size);
+  g.fillStyle = "#45423e";
+  g.fillRect(0, 0, size, size);
+  if (photo?.image) g.drawImage(photo.image as CanvasImageSource, 0, 0, size, size);
+  g.strokeStyle = "rgba(18,16,14,0.7)";
+  g.lineWidth = 5;
+  g.strokeRect(0, 0, size, size);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
+/** Where the yellow ring's centre line sits, as a fraction of the marking's radius. */
+export const RING = 0.92;
+
+/**
+ * Painted pad markings on a clear background. The yellow ring is the landing limit, so its
+ * place matters: Ground scales this texture until the ring is exactly on it.
+ */
+export function padMarkings(size: number): THREE.Texture {
   const [c, g] = canvas(size);
   const m = size / 2;
-  const r = rng(5);
-  g.fillStyle = "#8a8780";
-  g.fillRect(0, 0, size, size);
-  // concrete panels
-  g.strokeStyle = "rgba(40,38,35,0.35)";
-  g.lineWidth = 3;
-  for (let i = 0; i <= 8; i++) {
+  const u = size / 1024;
+  const white = "rgba(236,234,226,0.9)";
+  const ring = (rad: number, w: number, color: string, dash: number[] = []) => {
+    g.strokeStyle = color;
+    g.lineWidth = w * u;
+    g.setLineDash(dash.map((d) => d * u));
     g.beginPath();
-    g.moveTo((i * size) / 8, 0);
-    g.lineTo((i * size) / 8, size);
-    g.moveTo(0, (i * size) / 8);
-    g.lineTo(size, (i * size) / 8);
+    g.arc(m, m, rad * m, 0, Math.PI * 2);
     g.stroke();
-  }
-  // stains
-  for (let i = 0; i < 300; i++) {
-    const x = r() * size;
-    const y = r() * size;
-    const rr = 4 + r() * 30;
-    g.fillStyle = `rgba(30,28,25,${0.04 * r()})`;
+    g.setLineDash([]);
+  };
+  // hazard blocks outside the limit
+  for (let i = 0; i < 48; i++) {
+    const a = (i / 48) * Math.PI * 2;
+    g.fillStyle = i % 2 ? "rgba(24,22,20,0.85)" : "#d9a32f";
     g.beginPath();
-    g.arc(x, y, rr, 0, Math.PI * 2);
+    g.arc(m, m, m * 0.995, a, a + Math.PI / 24);
+    g.arc(m, m, m * 0.955, a + Math.PI / 24, a, true);
     g.fill();
   }
-  // scorch in the middle from earlier landings
-  const scorch = g.createRadialGradient(m, m, 0, m, m, size * 0.33);
-  scorch.addColorStop(0, "rgba(25,22,20,0.75)");
-  scorch.addColorStop(0.6, "rgba(25,22,20,0.25)");
-  scorch.addColorStop(1, "rgba(25,22,20,0)");
-  g.fillStyle = scorch;
-  g.fillRect(0, 0, size, size);
-  // yellow ring
-  g.strokeStyle = "#e9b53b";
-  g.lineWidth = size * 0.03;
-  g.beginPath();
-  g.arc(m, m, size * 0.46, 0, Math.PI * 2);
-  g.stroke();
-  // white H
-  g.fillStyle = "rgba(240,240,236,0.92)";
-  const w = size * 0.06;
-  const h = size * 0.36;
-  g.fillRect(m - size * 0.14 - w / 2, m - h / 2, w, h);
-  g.fillRect(m + size * 0.14 - w / 2, m - h / 2, w, h);
-  g.fillRect(m - size * 0.14, m - w / 2, size * 0.28, w);
+  ring(RING, 20, "#f0b93a");
+  ring(0.56, 7, white, [46, 26]);
+  ring(0.3, 9, white);
+  // centre lines, broken where the H goes
+  g.fillStyle = white;
+  for (let i = 0; i < 4; i++) {
+    g.save();
+    g.translate(m, m);
+    g.rotate((i * Math.PI) / 2);
+    g.fillRect(-4 * u, 0.33 * m, 8 * u, 0.2 * m);
+    // arrow heads pointing in
+    g.beginPath();
+    g.moveTo(0, 0.62 * m);
+    g.lineTo(-0.055 * m, 0.72 * m);
+    g.lineTo(0.055 * m, 0.72 * m);
+    g.fill();
+    g.restore();
+  }
+  const w = 0.055 * m;
+  const h = 0.32 * m;
+  const dx = 0.1 * m;
+  g.fillRect(m - dx - w / 2, m - h / 2, w, h);
+  g.fillRect(m + dx - w / 2, m - h / 2, w, h);
+  g.fillRect(m - dx, m - w / 2, dx * 2, w);
+  g.font = `700 ${0.085 * m}px system-ui, sans-serif`;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText("RL 01", m + 0.42 * m, m + 0.66 * m);
+  // worn paint: rub small holes in it
+  const r = rng(5);
+  g.globalCompositeOperation = "destination-out";
+  for (let i = 0; i < 2600; i++) {
+    g.fillStyle = `rgba(0,0,0,${0.35 * r()})`;
+    g.beginPath();
+    g.arc(r() * size, r() * size, (0.5 + r() * 3.5) * u, 0, Math.PI * 2);
+    g.fill();
+  }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
+  return t;
+}
+
+/** Numbered disc in a pilot's colour, floated over each rocket in ghost mode. */
+export function badgeTexture(n: number, color: string): THREE.Texture {
+  const [c, g] = canvas(64);
+  g.fillStyle = color;
+  g.beginPath();
+  g.arc(32, 32, 29, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = "#10131a";
+  g.font = "700 40px system-ui, sans-serif";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(String(n), 32, 35);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }

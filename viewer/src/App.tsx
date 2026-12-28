@@ -1,9 +1,13 @@
 import { Canvas } from "@react-three/fiber";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { CameraMode } from "./components/CameraRig";
+import { Legend } from "./components/Legend";
 import { Overlay } from "./components/Overlay";
-import { type CameraMode, Scene } from "./components/Scene";
+import { Scene } from "./components/Scene";
 import { clock, useClock } from "./lib/clock";
-import { type RecordShape, SIZES, drawFooter, drawPanel, panelRects, pickMime } from "./lib/record";
+import { type Flight, MAX_PILOTS, PILOT_COLORS, sameStart } from "./lib/pilots";
+import { type Quality, SETTINGS, initialQuality, saveQuality } from "./lib/quality";
+import { type RecordShape, SIZES, drawFooter, drawLegend, drawPanel, panelRects, pickMime } from "./lib/record";
 import { type Episode, outcomeLabel, parseEpisode } from "./lib/replay";
 import { pilotName } from "./lib/text";
 
@@ -30,12 +34,23 @@ const CAMERAS: { id: CameraMode; label: string }[] = [
   { id: "side", label: "side" },
   { id: "pad", label: "pad" },
   { id: "orbit", label: "free" },
+  { id: "cinematic", label: "cinematic" },
 ];
 const SPEEDS = [0.25, 0.5, 1, 2, 4];
 
+type Files = (string | null)[]; // up to four slots; a and b are the two in compare view
+const SLOTS = ["a", "b", "c", "d"] as const;
+
+/** a, b and cam are the original parameters. c, d, ghost and sel only appear in ghost mode. */
 function readHash() {
   const p = new URLSearchParams(location.hash.slice(1));
-  return { a: p.get("a"), b: p.get("b"), cam: p.get("cam") as CameraMode | null };
+  const cam = CAMERAS.find((c) => c.id === p.get("cam"))?.id ?? "chase";
+  return {
+    files: SLOTS.map((s) => p.get(s)) as Files,
+    cam,
+    ghost: p.get("ghost") === "1",
+    selected: Math.max(0, SLOTS.indexOf((p.get("sel") ?? "a") as "a")),
+  };
 }
 
 async function fetchEpisode(file: string): Promise<Episode> {
@@ -44,15 +59,45 @@ async function fetchEpisode(file: string): Promise<Episode> {
   return parseEpisode(await res.text());
 }
 
+/** Parsed episodes by file name. Dropped files are put in here directly. */
+function useEpisodes(files: Files, onError: (e: string) => void) {
+  const [loaded, setLoaded] = useState<Record<string, Episode>>({});
+  const asked = useRef(new Set<string>());
+  useEffect(() => {
+    for (const f of files) {
+      if (!f || f.startsWith("local:") || asked.current.has(f)) continue;
+      asked.current.add(f);
+      fetchEpisode(f).then(
+        (ep) => setLoaded((l) => ({ ...l, [f]: ep })),
+        (e) => {
+          asked.current.delete(f);
+          onError(String(e));
+        },
+      );
+    }
+  }, [files, onError]);
+  const add = useCallback((name: string, ep: Episode) => setLoaded((l) => ({ ...l, [name]: ep })), []);
+  return { loaded, add };
+}
+
+/** What one canvas shows: a single flight, or the ghost mode group. */
+interface Panel {
+  flights: Flight[];
+  selected: number;
+}
+
 export default function App() {
+  const start = useMemo(readHash, []);
   const [index, setIndex] = useState<EpisodeIndex | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [fileA, setFileA] = useState<string | null>(readHash().a);
-  const [fileB, setFileB] = useState<string | null>(readHash().b);
-  const [epA, setEpA] = useState<Episode | null>(null);
-  const [epB, setEpB] = useState<Episode | null>(null);
-  const [camera, setCamera] = useState<CameraMode>(readHash().cam ?? "chase");
+  const [files, setFiles] = useState<Files>(start.ghost ? start.files : [start.files[0], start.files[1], null, null]);
+  const [ghost, setGhost] = useState(start.ghost);
+  const [selected, setSelected] = useState(start.selected);
+  const [camera, setCamera] = useState<CameraMode>(start.cam);
+  const [quality, setQuality] = useState<Quality>(initialQuality);
   const [record, setRecord] = useState<RecordShape | null>(null);
+  const { loaded, add } = useEpisodes(files, setError);
+  const [fileA, fileB] = files;
 
   useEffect(() => clock.start(), []);
 
@@ -61,40 +106,108 @@ export default function App() {
       .then((r) => r.json())
       .then((idx: EpisodeIndex) => {
         setIndex(idx);
-        if (!readHash().a && idx.pairs.length) {
-          setFileA(idx.pairs[0].a);
-          setFileB(idx.pairs[0].b);
-        } else if (!readHash().a && idx.episodes.length) setFileA(idx.episodes[0].file);
+        if (readHash().files[0]) return;
+        const p = idx.pairs[0];
+        if (p) setFiles([p.a, p.b, null, null]);
+        else if (idx.episodes.length) setFiles([idx.episodes[0].file, null, null, null]);
       })
       .catch(() => setError("couldn't load episodes/index.json"));
   }, []);
 
-  // load whichever files are picked; a dropped local file sets the episode directly
-  useEffect(() => {
-    if (!fileA || fileA.startsWith("local:")) return;
-    fetchEpisode(fileA).then(setEpA, (e) => setError(String(e)));
-  }, [fileA]);
-  useEffect(() => {
-    if (!fileB) return setEpB(null);
-    if (fileB.startsWith("local:")) return;
-    fetchEpisode(fileB).then(setEpB, (e) => setError(String(e)));
-  }, [fileB]);
+  /** Every shipped flight with the same tier and seed as this one. */
+  const partnersOf = useCallback(
+    (file: string | null): string[] => {
+      if (!file) return [];
+      const me = loaded[file]?.header ?? index?.episodes.find((e) => e.file === file);
+      if (!me) return [];
+      return (index?.episodes ?? []).filter((e) => e.file !== file && e.tier === me.tier && e.seed === me.seed).map((e) => e.file);
+    },
+    [index, loaded],
+  );
 
+  /** Put new files in the two pickers, and in ghost mode fill up with others from the same start. */
+  const choose = useCallback(
+    (a: string | null, b: string | null, wantGhost: boolean) => {
+      const partners = partnersOf(a);
+      const bFits = !!b && (partners.includes(b) || (!!loaded[a ?? ""] && !!loaded[b] && sameStart(loaded[a ?? ""], loaded[b])));
+      const on = wantGhost && !!a && (partners.length > 0 || bFits);
+      if (on) {
+        const group = [...new Set([a, ...(bFits ? [b] : []), ...partners])].slice(0, MAX_PILOTS);
+        setFiles(SLOTS.map((_, i) => group[i] ?? null));
+        setSelected(0);
+      } else setFiles([a, b, null, null]);
+      setGhost(on);
+    },
+    [partnersOf, loaded],
+  );
+  const pick = (a: string | null, b: string | null) => {
+    restart.current = true;
+    choose(a, b, ghost && !!b);
+  };
+  const canGhost = partnersOf(fileA).length > 0 || (!!fileA && !!fileB && !!loaded[fileA] && !!loaded[fileB] && sameStart(loaded[fileA], loaded[fileB]));
+
+  /** Tick a pilot on or off in ghost mode, keeping between two and four. */
+  const togglePilot = useCallback(
+    (file: string) => {
+      const at = files.indexOf(file);
+      const count = files.filter(Boolean).length;
+      if (at >= 0 && count > 2) {
+        const next = files.map((f, i) => (i === at ? null : f));
+        // slot a is the one links and the first picker use, so it always holds a flight
+        if (at === 0) {
+          const from = next.findIndex(Boolean);
+          next[0] = next[from];
+          next[from] = null;
+          if (selected === from || selected === 0) setSelected(0);
+        } else if (selected === at) setSelected(0);
+        setFiles(next);
+      } else if (at < 0 && count < MAX_PILOTS) {
+        const free = files.indexOf(null);
+        setFiles(files.map((f, i) => (i === free ? file : f)));
+      }
+    },
+    [files, selected],
+  );
+
+  // the picker's names say more than the replay header (which control mode, which model)
+  const labelOf = useCallback(
+    (file: string) => index?.episodes.find((e) => e.file === file)?.pilot ?? (loaded[file] ? pilotName(loaded[file]) : file),
+    [index, loaded],
+  );
+
+  const panels = useMemo<Panel[]>(() => {
+    const flights = files.flatMap((f, slot) =>
+      f && loaded[f] ? [{ ep: loaded[f], label: labelOf(f), color: PILOT_COLORS[slot], slot }] : [],
+    );
+    if (!ghost) return flights.map((f) => ({ flights: [f], selected: 0 }));
+    // a hand edited link could ask for flights that don't belong together
+    const group = flights.filter((f) => sameStart(flights[0].ep, f.ep));
+    if (group.length === 0) return [];
+    return [{ flights: group, selected: Math.max(0, group.findIndex((f) => f.slot === selected)) }];
+  }, [files, loaded, labelOf, ghost, selected]);
+
+  const duration = Math.max(0, ...panels.flatMap((p) => p.flights.map((f) => f.ep.duration)));
   useEffect(() => {
-    const d = Math.max(epA?.duration ?? 0, epB?.duration ?? 0);
-    if (d > 0) {
-      clock.set({ duration: d });
-      clock.restart();
-    }
-  }, [epA, epB]);
+    if (duration > 0) clock.set({ duration });
+  }, [duration]);
+  // start over once newly picked flights are in, but not when a ghost joins or leaves
+  const restart = useRef(true);
+  useEffect(() => {
+    if (!restart.current || !files.some(Boolean) || files.some((f) => f && !loaded[f])) return;
+    restart.current = false;
+    clock.restart();
+  }, [files, loaded]);
 
   useEffect(() => {
     const p = new URLSearchParams();
-    if (fileA && !fileA.startsWith("local:")) p.set("a", fileA);
-    if (fileB && !fileB.startsWith("local:")) p.set("b", fileB);
+    files.forEach((f, i) => f && !f.startsWith("local:") && p.set(SLOTS[i], f));
     p.set("cam", camera);
+    if (ghost) {
+      p.set("ghost", "1");
+      if (selected > 0) p.set("sel", SLOTS[selected]);
+    }
     history.replaceState(null, "", `#${p}`);
-  }, [fileA, fileB, camera]);
+  }, [files, camera, ghost, selected]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -104,33 +217,36 @@ export default function App() {
         clock.toggle();
       } else if (e.key === "ArrowRight") clock.set({ time: clock.time + 1 });
       else if (e.key === "ArrowLeft") clock.set({ time: clock.time - 1 });
+      else if (ghost && files[Number(e.key) - 1]) setSelected(Number(e.key) - 1);
     };
     addEventListener("keydown", key);
     return () => removeEventListener("keydown", key);
-  }, []);
+  }, [ghost, files]);
 
-  const loadLocal = useCallback(async (files: FileList | null, slot: "a" | "b") => {
-    const f = files?.[0];
-    if (!f) return;
-    try {
-      const ep = parseEpisode(await f.text());
-      if (slot === "a") {
-        setFileA(`local:${f.name}`);
-        setEpA(ep);
-      } else {
-        setFileB(`local:${f.name}`);
-        setEpB(ep);
+  const loadLocal = useCallback(
+    async (list: FileList | null, slot: "a" | "b") => {
+      const f = list?.[0];
+      if (!f) return;
+      try {
+        const ep = parseEpisode(await f.text());
+        const name = `local:${f.name}`;
+        add(name, ep);
+        setGhost(false);
+        setFiles(([a, b]) => (slot === "a" ? [name, b, null, null] : [a, name, null, null]));
+        restart.current = true;
+        setError(null);
+      } catch (e) {
+        setError(`${f.name}: ${e instanceof Error ? e.message : e}`);
       }
-      setError(null);
-    } catch (e) {
-      setError(`${f.name}: ${e instanceof Error ? e.message : e}`);
-    }
-  }, []);
+    },
+    [add],
+  );
 
-  const eps = [epA, fileB ? epB : null].filter(Boolean) as Episode[];
-  // the picker's names say more than the replay header (which control mode, which model)
-  const labelOf = (file: string | null) => index?.episodes.find((e) => e.file === file)?.pilot;
-  const labels = [labelOf(fileA), labelOf(fileB)];
+  const changeQuality = (q: Quality) => {
+    setQuality(q);
+    saveQuality(q);
+  };
+  const candidates = ghost && fileA ? [...new Set([...(files.filter(Boolean) as string[]), ...partnersOf(fileA)])] : [];
 
   return (
     <div
@@ -155,10 +271,7 @@ export default function App() {
               value=""
               onChange={(e) => {
                 const p = index.pairs[Number(e.target.value)];
-                if (p) {
-                  setFileA(p.a);
-                  setFileB(p.b);
-                }
+                if (p) pick(p.a, p.b);
               }}
             >
               <option value="">same start, two pilots…</option>
@@ -169,9 +282,9 @@ export default function App() {
               ))}
             </select>
           )}
-          <Picker index={index} value={fileA} onChange={setFileA} onLocal={(f) => loadLocal(f, "a")} />
+          <Picker index={index} value={fileA} onChange={(f) => pick(f, fileB)} onLocal={(f) => loadLocal(f, "a")} />
           <span className="vs">vs</span>
-          <Picker index={index} value={fileB} onChange={setFileB} onLocal={(f) => loadLocal(f, "b")} allowNone />
+          <Picker index={index} value={fileB} onChange={(f) => pick(fileA, f)} onLocal={(f) => loadLocal(f, "b")} allowNone />
         </div>
       </header>
 
@@ -182,29 +295,65 @@ export default function App() {
       )}
 
       {record ? (
-        <RecordStage eps={eps} labels={labels} camera={camera} shape={record} onClose={() => setRecord(null)} />
+        <RecordStage panels={panels} camera={camera} quality={quality} shape={record} onClose={() => setRecord(null)} />
       ) : (
-        <main className={eps.length > 1 ? "split" : ""}>
-          {eps.map((ep, i) => (
-            <div className="panel" key={i}>
-              <Canvas
-                shadows
-                flat
-                dpr={[1, 2]}
-                gl={{ preserveDrawingBuffer: true, antialias: false }}
-                camera={{ fov: 38, near: 0.5, far: 20000, position: [0, 20, 60] }}
-              >
-                <Scene ep={ep} camera={camera} />
-              </Canvas>
-              <Overlay ep={ep} label={labels[i]} compact={eps.length > 1} />
-            </div>
-          ))}
-          {eps.length === 0 && <div className="empty">loading… or drop a replay .jsonl file here</div>}
+        <main className={panels.length > 1 ? "split" : ""}>
+          {panels.map((p, i) => {
+            const f = p.flights[p.selected];
+            return (
+              <div className="panel" key={i}>
+                <View panel={p} camera={camera} quality={quality} dpr={viewDpr(quality, camera)} />
+                <Overlay ep={f.ep} label={f.label} compact={panels.length > 1} />
+                {ghost && (
+                  <Legend
+                    flights={p.flights}
+                    selected={f.slot}
+                    onSelect={setSelected}
+                    candidates={candidates.map((file) => ({ file, label: labelOf(file), slot: files.indexOf(file) }))}
+                    onToggle={togglePilot}
+                  />
+                )}
+              </div>
+            );
+          })}
+          {panels.length === 0 && <div className="empty">loading… or drop a replay .jsonl file here</div>}
         </main>
       )}
 
-      <Controls camera={camera} setCamera={setCamera} record={record} setRecord={setRecord} />
+      <Controls
+        camera={camera}
+        setCamera={setCamera}
+        record={record}
+        setRecord={setRecord}
+        ghost={ghost}
+        canGhost={canGhost}
+        setGhost={(on) => (on ? choose(fileA, fileB, true) : (setGhost(false), setFiles([fileA, fileB, null, null])))}
+        quality={quality}
+        setQuality={changeQuality}
+      />
     </div>
+  );
+}
+
+/** Focus blur is the costliest effect and softens the picture anyway, so it gets fewer pixels. */
+function viewDpr(quality: Quality, camera: CameraMode): [number, number] {
+  const [lo, hi] = SETTINGS[quality].dpr;
+  return [lo, camera === "cinematic" ? Math.min(hi, 1.5) : hi];
+}
+
+function View({ panel, camera, quality, dpr }: { panel: Panel; camera: CameraMode; quality: Quality; dpr: number | [number, number] }) {
+  // shadows are fixed when a canvas is made, so changing quality makes a new one
+  return (
+    <Canvas
+      key={quality}
+      shadows={SETTINGS[quality].shadows}
+      flat
+      dpr={dpr}
+      gl={{ preserveDrawingBuffer: true, antialias: false }}
+      camera={{ fov: 38, near: 0.5, far: 20000, position: [0, 20, 60] }}
+    >
+      <Scene flights={panel.flights} selected={panel.selected} camera={camera} quality={quality} />
+    </Canvas>
   );
 }
 
@@ -260,11 +409,21 @@ function Controls({
   setCamera,
   record,
   setRecord,
+  ghost,
+  canGhost,
+  setGhost,
+  quality,
+  setQuality,
 }: {
   camera: CameraMode;
   setCamera: (c: CameraMode) => void;
   record: RecordShape | null;
   setRecord: (r: RecordShape | null) => void;
+  ghost: boolean;
+  canGhost: boolean;
+  setGhost: (on: boolean) => void;
+  quality: Quality;
+  setQuality: (q: Quality) => void;
 }) {
   const c = useClock();
   return (
@@ -301,6 +460,21 @@ function Controls({
           </button>
         ))}
       </div>
+      <button
+        className={ghost ? "on" : ""}
+        disabled={!ghost && !canGhost}
+        onClick={() => setGhost(!ghost)}
+        title={canGhost || ghost ? "fly every pilot from this start in one view" : "no other flight here has the same start"}
+      >
+        ghosts
+      </button>
+      <button
+        className={quality === "low" ? "on" : ""}
+        onClick={() => setQuality(quality === "low" ? "normal" : "low")}
+        title="turns off bloom, shadows and focus blur, and thins the smoke"
+      >
+        low quality
+      </button>
       <div className="seg">
         <button className={record === "portrait" ? "on" : ""} onClick={() => setRecord(record === "portrait" ? null : "portrait")}>
           record 9:16
@@ -318,20 +492,21 @@ function Controls({
  * canvas composites them with a drawn HUD every frame. That canvas is what gets recorded.
  */
 function RecordStage({
-  eps,
-  labels,
+  panels,
   camera,
+  quality,
   shape,
   onClose,
 }: {
-  eps: Episode[];
-  labels: (string | undefined)[];
+  panels: Panel[];
   camera: CameraMode;
+  quality: Quality;
   shape: RecordShape;
   onClose: () => void;
 }) {
   const { w, h } = SIZES[shape];
-  const rects = useMemo(() => panelRects(shape, eps.length), [shape, eps.length]);
+  const eps = panels.flatMap((p) => p.flights.map((f) => f.ep));
+  const rects = useMemo(() => panelRects(shape, panels.length), [shape, panels.length]);
   const out = useRef<HTMLCanvasElement>(null);
   const holders = useRef<(HTMLDivElement | null)[]>([]);
   const [recording, setRecording] = useState(false);
@@ -344,13 +519,15 @@ function RecordStage({
       if (ctx) {
         ctx.fillStyle = "#0d1117";
         ctx.fillRect(0, 0, w, h);
-        eps.forEach((ep, i) => {
+        panels.forEach((p, i) => {
+          const f = p.flights[p.selected];
           const gl = holders.current[i]?.querySelector("canvas");
           const r = rects[i];
           if (gl && gl.width > 0) ctx.drawImage(gl, r.x, r.y, r.w, r.h);
-          drawPanel(ctx, ep, clock.time, r, labels[i]);
+          drawPanel(ctx, f.ep, clock.time, r, f.label);
+          if (p.flights.length > 1) drawLegend(ctx, p.flights, f.slot, clock.time, r);
         });
-        if (eps.length > 1) {
+        if (panels.length > 1) {
           ctx.fillStyle = "#0d1117";
           if (shape === "portrait") ctx.fillRect(0, h / 2 - 3, w, 6);
           else ctx.fillRect(w / 2 - 3, 0, 6, h);
@@ -361,7 +538,7 @@ function RecordStage({
     };
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [eps, labels, rects, w, h, shape]);
+  }, [panels, rects, w, h, shape]);
 
   const start = () => {
     const canvas = out.current;
@@ -405,7 +582,7 @@ function RecordStage({
   return (
     <div className="record">
       <div className="offscreen">
-        {eps.map((ep, i) => (
+        {panels.map((p, i) => (
           <div
             key={i}
             ref={(el) => {
@@ -413,15 +590,7 @@ function RecordStage({
             }}
             style={{ width: rects[i].w / 2, height: rects[i].h / 2 }}
           >
-            <Canvas
-              shadows
-              flat
-              dpr={2}
-              gl={{ preserveDrawingBuffer: true, antialias: false }}
-              camera={{ fov: 38, near: 0.5, far: 20000 }}
-            >
-              <Scene ep={ep} camera={camera} />
-            </Canvas>
+            <View panel={p} camera={camera} quality={quality} dpr={2} />
           </div>
         ))}
       </div>
