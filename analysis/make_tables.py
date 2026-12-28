@@ -28,6 +28,8 @@ def _label(d: dict) -> str:
     name = d.get("model", d["run_name"])
     # runs from before the tilt autopilot existed set the gimbal directly
     mode = d.get("action_mode", "gimbal")
+    if d.get("prompt_version", "v0") != "v0":
+        mode += f", prompt {d['prompt_version']}"
     return f"{name} ({mode}, T={t:g})" if t is not None else f"{name} ({mode})"
 
 

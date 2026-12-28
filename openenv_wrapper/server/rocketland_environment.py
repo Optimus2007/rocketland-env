@@ -2,8 +2,11 @@
 
 reset(seed, tier) starts a seeded flight. Each step takes the model's text reply, parses
 it with the same parser the baselines and the Verifiers package use, flies the rocket for
-one second and returns the next observation. The reward is 0 until the flight ends, then
-the full episode reward (landing, fuel, prediction, calibration).
+one second and returns the next observation.
+
+When the flight ends, ``benchmark_score`` is the number to report (landing and fuel only) and
+``reward`` is the training reward (experimental: landing, fuel, prediction, calibration), with
+its parts in ``reward_breakdown``. Until then the reward is 0 and the score is empty.
 """
 
 from __future__ import annotations
@@ -17,6 +20,8 @@ from openenv.core.env_server.interfaces import Environment
 from rocketland.config import EVAL_SEEDS, TIERS, PromptConfig, RewardConfig, SimConfig
 from rocketland.episode import EpisodeStepper, TurnRecord
 from rocketland.reward import compute_reward
+from rocketland.score import benchmark_score
+from rocketland.stats import prediction_diagnostic
 from rocketland.text_interface import TextInterface
 
 try:
@@ -60,13 +65,18 @@ class RocketLandEnvironment(Environment):
         tier: str = "easy",
         action_mode: str = "tilt",
         max_history_turns: int = 6,
+        prompt_version: str = "v1",
         **kwargs: Any,
     ) -> RocketObservation:
         if tier not in TIERS:
             raise ValueError(f"tier must be one of {list(TIERS)}")
         seed = EVAL_SEEDS[0] if seed is None else int(seed)
         tier_cfg = TIERS[tier]
-        prompt_cfg = PromptConfig(max_history_turns=max_history_turns, action_mode=action_mode)
+        prompt_cfg = PromptConfig(
+            max_history_turns=max_history_turns,
+            action_mode=action_mode,
+            prompt_version=prompt_version,
+        )
         self.stepper = EpisodeStepper(tier_cfg, seed, cfg=self.sim_cfg)
         self.iface = TextInterface(tier_cfg, self.sim_cfg, prompt_cfg)
         self._state = RocketState(
@@ -85,13 +95,27 @@ class RocketLandEnvironment(Environment):
         self._state.step_count += 1
         if not self.stepper.done:
             return self._observe(reward=0.0, last=rec)
-        r = compute_reward(self.stepper.result(), self.reward_cfg)
+        result = self.stepper.result()
+        r = compute_reward(result, self.reward_cfg)
+        d = prediction_diagnostic([result], self.sim_cfg, n_boot=1)
+        diagnostics = {k: d[k] for k in ("hit_rate", "constant_speed_hit_rate") if d[k] is not None}
         self._state.done = True
         self._state.outcome = self.stepper.sim.outcome.value
-        return self._observe(reward=r.total, last=rec, breakdown=r.to_dict())
+        return self._observe(
+            reward=r.total,
+            last=rec,
+            breakdown=r.to_dict(),
+            score=benchmark_score(result),
+            diagnostics=diagnostics,
+        )
 
     def _observe(
-        self, reward: float, last: TurnRecord | None = None, breakdown: dict | None = None
+        self,
+        reward: float,
+        last: TurnRecord | None = None,
+        breakdown: dict | None = None,
+        score: float | None = None,
+        diagnostics: dict[str, float] | None = None,
     ) -> RocketObservation:
         assert self.stepper is not None and self.iface is not None
         done = self.stepper.done
@@ -110,6 +134,8 @@ class RocketLandEnvironment(Environment):
             telemetry={k: float(v) for k, v in asdict(s).items()},
             last_turn=_turn_info(last) if last else {},
             outcome=self.stepper.sim.outcome.value if done else None,
+            benchmark_score=score,
+            prediction_diagnostic=diagnostics or {},
             reward_breakdown={k: float(v) for k, v in (breakdown or {}).items()},
             done=done,
             reward=reward,

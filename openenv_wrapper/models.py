@@ -29,7 +29,17 @@ class RocketObservation(Observation):
         description="How the previous reply went: parsed ok, prediction errors, applied action",
     )
     outcome: str | None = Field(default=None, description="success, crash, timeout or oob")
-    reward_breakdown: dict[str, float] = Field(default_factory=dict)
+    benchmark_score: float | None = Field(
+        default=None,
+        description="The number to report, set when the flight ends: landing and fuel only, 0 to 1",
+    )
+    prediction_diagnostic: dict[str, float] = Field(
+        default_factory=dict,
+        description="Prediction hit rate and the constant speed guess's, never part of the score",
+    )
+    reward_breakdown: dict[str, float] = Field(
+        default_factory=dict, description="Parts of the training reward (experimental)"
+    )
 
 
 class RocketState(State):

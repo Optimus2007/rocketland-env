@@ -27,7 +27,7 @@ import numpy as np
 
 from baselines.pd_controller import PDController
 from rocketland.batch import EpisodeRun, TurnSample
-from rocketland.config import TIERS, TRAIN_SEEDS, RewardConfig
+from rocketland.config import TIERS, TRAIN_SEEDS, PromptConfig, RewardConfig
 from rocketland.episode import EpisodeStepper, PolicyOutput
 from rocketland.reward import compute_reward
 from rocketland.single_step import Action, replay
@@ -74,14 +74,18 @@ def start_prefix(actions: list[Action], k: int) -> list[Action]:
 
 
 def run_from_starts(
-    generate, starts, group_size: int, reward_cfg: RewardConfig = TASK_REWARD
+    generate,
+    starts,
+    group_size: int,
+    reward_cfg: RewardConfig = TASK_REWARD,
+    prompt_cfg: PromptConfig | None = None,
 ) -> list[EpisodeRun]:
     """Like ``rocketland.batch.run_batch`` but each flight begins from a replayed state.
     ``starts`` is a list of (tier, seed, prefix)."""
     slots = []
     for tier, seed, prefix in starts:
         for k in range(group_size):
-            stepper, iface = replay(tier, seed, prefix)
+            stepper, iface = replay(tier, seed, prefix, prompt_cfg=prompt_cfg)
             obs = iface.observation(stepper.policy_input())
             slots.append([seed, k, stepper, iface, obs, []])
     active = [s for s in slots if not s[2].done]
@@ -169,7 +173,13 @@ class CurriculumTrainer(Trainer):
                 (cfg.tier, s, start_prefix(self._scripted[s], k))
                 for s, k in zip(seeds, levels, strict=True)
             ]
-            runs = run_from_starts(self.generate, starts, cfg.group_size, self.reward_cfg)
+            runs = run_from_starts(
+                self.generate,
+                starts,
+                cfg.group_size,
+                self.reward_cfg,
+                PromptConfig(prompt_version=cfg.prompt_version),
+            )
             t_roll = time.time() - t0
             samples, kept = build_samples(
                 runs, self.tokenizer, cfg.group_size, cfg.turns_per_episode, self.rng

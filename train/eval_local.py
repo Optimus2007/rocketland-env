@@ -6,6 +6,9 @@
 All episodes of a tier fly in lockstep and every turn is one batched vLLM call, so 200
 episodes take about as long as a handful. Writes ``results/<run_name>.json`` in the same
 format as the API evaluator and one replay file per episode to ``runs/<run_name>/``.
+
+Adapters trained before v1.0 saw the v0 prompt, so fly them with ``--prompt-version v0``.
+Add ``--score-version v0`` to get the old results file format as well.
 """
 
 from __future__ import annotations
@@ -20,6 +23,7 @@ from rocketland.batch import run_batch
 from rocketland.config import ACTION_MODES, EVAL_SEEDS, TIERS, TRAIN_SEEDS, PromptConfig
 from rocketland.stats import summarise
 from rocketland.text_interface import Messages
+from rocketland.versions import add_version_args, config_record
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -107,6 +111,7 @@ def main() -> None:
     ap.add_argument("--gpu-memory-utilization", type=float, default=0.85)
     ap.add_argument("--dtype", default="auto")
     ap.add_argument("--max-num-seqs", type=int, default=64)
+    add_version_args(ap)
     args = ap.parse_args()
 
     gen = VLLMGenerator(
@@ -121,9 +126,11 @@ def main() -> None:
     )
     label = args.label or args.model.split("/")[-1]
     safe = re.sub(r"[^A-Za-z0-9._]+", "_", label).strip("_")
-    run_name = args.run_name or f"m3_{safe}_t{args.temperature:g}"
+    prefix = "m3" if args.prompt_version == args.score_version == "v0" else "v1"
+    tag = "" if args.prompt_version == args.score_version else f"_prompt_{args.prompt_version}"
+    run_name = args.run_name or f"{prefix}_{safe}_t{args.temperature:g}{tag}"
     seeds = list(EVAL_SEEDS if args.seeds == "eval" else TRAIN_SEEDS)[: args.n]
-    prompt_cfg = PromptConfig(action_mode=args.action_mode)
+    prompt_cfg = PromptConfig(action_mode=args.action_mode, prompt_version=args.prompt_version)
 
     tiers = {}
     for name in args.tiers:
@@ -136,12 +143,13 @@ def main() -> None:
             run_dir=args.out_root / "runs" / run_name,
             model_name=label,
         )
-        tiers[name] = summarise([r.result for r in runs])
+        tiers[name] = summarise([r.result for r in runs], score_version=args.score_version)
         s = tiers[name]
+        score = f"score {s['benchmark_score']['mean']:.3f} " if "benchmark_score" in s else ""
         print(
-            f"{label} {name}: success {s['success_rate']:.1%} reward {s['reward']['mean']:.3f} "
-            f"outcomes {s['outcomes']} format errors {s['format_error_rate']:.1%} "
-            f"[{time.time() - t0:.0f}s]",
+            f"{label} {name}: success {s['success_rate']:.1%} {score}"
+            f"training reward {s['reward']['mean']:.3f} outcomes {s['outcomes']} "
+            f"format errors {s['format_error_rate']:.1%} [{time.time() - t0:.0f}s]",
             flush=True,
         )
 
@@ -157,6 +165,7 @@ def main() -> None:
         "thinking": args.thinking,
         "seed_set": args.seeds,
         "seeds": [seeds[0], seeds[-1]],
+        **config_record(args.prompt_version, args.score_version),
         "usage": {
             "calls": gen.calls,
             "prompt_tokens": gen.prompt_tokens,

@@ -49,3 +49,28 @@ def test_bad_reply_and_misuse():
     assert obs.last_turn["format_ok"] is False and not obs.done
     with pytest.raises(ValueError):
         env.reset(tier="impossible")
+
+
+def test_reports_the_benchmark_score_next_to_the_training_reward():
+    from rocketland.score import benchmark_score
+
+    env = RocketLandEnvironment()
+    obs = env.reset(seed=100003, tier="easy")
+    mirror = EpisodeStepper(TIERS["easy"], 100003, cfg=SimConfig())
+    iface = TextInterface(TIERS["easy"], SimConfig(), PromptConfig())
+    pd = PDController(tilt_mode=True)
+    while not obs.done:
+        assert obs.benchmark_score is None
+        reply = format_reply(pd(mirror.policy_input()), 0.8)
+        mirror.apply(iface.to_output(reply, ""))
+        obs = env.step(RocketAction(reply=reply))
+    assert obs.benchmark_score == benchmark_score(mirror.result()) > 0.875
+    assert obs.reward_breakdown["total"] == pytest.approx(obs.reward)
+    assert set(obs.prediction_diagnostic) == {"hit_rate", "constant_speed_hit_rate"}
+
+
+def test_prompt_version_can_be_chosen():
+    env = RocketLandEnvironment()
+    v1 = env.reset(seed=1).messages[0]["content"]
+    v0 = env.reset(seed=1, prompt_version="v0").messages[0]["content"]
+    assert '"throttle": 0.8' in v0 and '"throttle": 0.8' not in v1

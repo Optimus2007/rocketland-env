@@ -23,6 +23,7 @@ vf-eval rocketland-env -m <model> -b <base_url> -k <API_KEY_ENV> -n 20 -a '{"tie
 | `num_eval_episodes` | 200 | eval rows, from the fixed eval seeds 100000 to 100199 |
 | `max_history_turns` | 6 | recent turns kept in full, older ones squashed to one line each |
 | `action_mode` | `"tilt"` | `tilt`: the model asks for a target tilt and an autopilot moves the gimbal 20 times a second. `gimbal`: the model sets the gimbal directly, much harder |
+| `prompt_version` | `"v1"` | `v0` is the prompt used before v1.0, needed for adapters trained on it |
 
 Each row is one seeded episode. The episode ends on touchdown, out of bounds, or the tier's turn limit (15 on short, then 30, 40 or 50).
 
@@ -48,7 +49,11 @@ Anything, as long as it ends with one JSON object:
 
 `confidence` is the probability that both predictions land within 10 m and 2 m/s. Missing or broken JSON means the engine is off for that second. Out of range values are clamped.
 
-## Reward
+## Score and reward
+
+**`benchmark_score` is the number to report.** It is a metric between 0 and 1 made of landing and fuel only: (0.70 × landing + 0.10 × fuel) / 0.80. Predictions never change it.
+
+**`reward` is the training reward (experimental)**, what an RL trainer optimises. It also pays for predictions, and that part can be gamed without landing (see the Hall of Hacks in the repo), so don't rank models by it. Its parts are logged separately:
 
 | component | weight | definition |
 |---|---|---|
@@ -59,7 +64,7 @@ Anything, as long as it ends with one JSON object:
 
 Prediction and calibration only count on powered turns. Otherwise a model can switch the engine off and predict free fall, which is trivial physics, and collect most of those two terms without trying to land. Malformed turns score 0 on both. All four anti reward hacking checks are tests in the repo.
 
-Logged metrics: `success`, `format_error_rate`, `n_clamps`, `powered_turns`, `num_turns`.
+Logged metrics: `benchmark_score`, `success`, `prediction_hit_rate`, `constant_speed_hit_rate` (what the "keeps its current speed" guess gets on the same turns), `format_error_rate`, `n_clamps`, `powered_turns`, `num_turns`.
 
 ## Baselines
 

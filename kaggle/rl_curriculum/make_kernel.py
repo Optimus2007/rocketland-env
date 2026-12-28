@@ -74,14 +74,15 @@ sh("pip list 2>/dev/null | grep -iE '^(vllm|torch|transformers|peft) '", check=F
 budget = {TRAIN_BUDGET_S} - (time.time() - T0)
 rc = sh(f"cd {{SRC}} && python -m train.grpo_curriculum --tier easy --init-adapter {{ADAPTER}} "
         f"--levels {LEVELS} --start-level {START_LEVEL} --steps 400 --time-budget-s {{budget:.0f}} "
-        f"--eval-every 10 --eval-episodes 20 --max-new-tokens 256 --dtype {{dtype}} --out {{OUT}}/train",
+        f"--eval-every 10 --eval-episodes 20 --max-new-tokens 256 --dtype {{dtype}} --prompt-version v0 --out {{OUT}}/train",
         check=False)
 timings = {{"train_exit": rc, "train_end_h": (time.time() - T0) / 3600}}
 if os.path.isdir(OUT + "/train/adapter_final"):
     t0 = time.time()
     sh(f"cd {{SRC}} && python -m train.eval_local --model {{MODEL}} --adapter {{OUT}}/train/adapter_final "
        f"--label 'Qwen3-1.7B SFT + reverse curriculum GRPO, finer steps' --run-name rl_curriculum_R2 "
-       f"--tiers easy medium --n 50 --max-tokens 256 --out-root {{OUT}} --dtype {{dtype}}", check=False)
+       f"--tiers easy medium --n 50 --max-tokens 256 --out-root {{OUT}} --dtype {{dtype}} "
+       f"--prompt-version v0 --score-version v0", check=False)
     timings["rl_curriculum_R2_s"] = time.time() - t0
 # keep every 10th adapter and the last one, Kaggle output space is limited
 ad = OUT + "/train/adapters"

@@ -85,12 +85,16 @@ def tag_state(s: State) -> list[str]:
 
 
 def replay(
-    tier: str, seed: int, prefix: list[Action], cfg: SimConfig | None = None
+    tier: str,
+    seed: int,
+    prefix: list[Action],
+    cfg: SimConfig | None = None,
+    prompt_cfg: PromptConfig | None = None,
 ) -> tuple[EpisodeStepper, TextInterface]:
     """Rebuild the stepper and the prompt history after ``prefix``."""
     cfg = cfg or SimConfig()
     stepper = EpisodeStepper(TIERS[tier], seed, cfg=cfg)
-    iface = TextInterface(TIERS[tier], cfg, PromptConfig())
+    iface = TextInterface(TIERS[tier], cfg, prompt_cfg or PromptConfig())
     for thr, tilt in prefix:
         inp = stepper.policy_input()
         obs = iface.observation(inp)
@@ -141,6 +145,7 @@ def build_dataset(
     mix: tuple[tuple[str, float], ...] = (("pd", 0.4), ("pd_perturbed", 0.45), ("random", 0.15)),
     seed: int = 0,
     max_random_turn: int = 6,
+    prompt_version: str = "v1",
 ) -> list[StateSample]:
     """Sample ``n`` states. Each data flight contributes at most two states."""
     rng = random.Random(seed)
@@ -159,7 +164,9 @@ def build_dataset(
             # prefer the seconds right after a random stretch, where the trouble is
             prefixes = prefixes[1:] or prefixes
         for prefix in rng.sample(prefixes, min(2, len(prefixes))):
-            stepper, iface = replay(tier, ep_seed, prefix, cfg)
+            stepper, iface = replay(
+                tier, ep_seed, prefix, cfg, PromptConfig(prompt_version=prompt_version)
+            )
             if stepper.done:
                 continue
             inp = stepper.policy_input()
@@ -329,14 +336,17 @@ def main() -> None:
     from collections import Counter
     from pathlib import Path
 
-    from rocketland.config import TRAIN_SEEDS
+    from rocketland.config import PROMPT_VERSIONS, TRAIN_SEEDS
 
     ap = argparse.ArgumentParser(description="build a single step state dataset")
     ap.add_argument("--n", type=int, default=4000)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--prompt-version", choices=PROMPT_VERSIONS, default="v1")
     args = ap.parse_args()
-    data = build_dataset(args.n, list(TRAIN_SEEDS), seed=args.seed)
+    data = build_dataset(
+        args.n, list(TRAIN_SEEDS), seed=args.seed, prompt_version=args.prompt_version
+    )
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text("".join(d.to_json() + "\n" for d in data))
     print(f"wrote {len(data)} states to {args.out}")

@@ -11,9 +11,10 @@ import math
 
 import numpy as np
 
-from rocketland.config import RewardConfig, SimConfig
+from rocketland.config import SCORE_VERSIONS, RewardConfig, SimConfig
 from rocketland.episode import EpisodeResult, TurnRecord
 from rocketland.reward import compute_reward
+from rocketland.score import benchmark_score
 
 
 def bootstrap_ci(values, n_boot: int = 1000, seed: int = 0) -> list[float]:
@@ -70,12 +71,87 @@ def naive_prediction_errors(t: TurnRecord) -> tuple[float, float]:
     return (t.state.z + t.state.vz * dt - t.result_state.z, t.state.vz - t.result_state.vz)
 
 
+def naive_hit(t: TurnRecord, cfg: SimConfig) -> bool:
+    """Would the constant speed guess have been within tolerance on this turn?"""
+    a, v = naive_prediction_errors(t)
+    return abs(a) <= cfg.pred_tol_alt and abs(v) <= cfg.pred_tol_vz
+
+
+def prediction_diagnostic(
+    results: list[EpisodeResult],
+    sim_cfg: SimConfig | None = None,
+    n_boot: int = 1000,
+    seed: int = 0,
+) -> dict:
+    """Prediction skill, reported next to the benchmark score and never added to it.
+
+    Hit rate on turns with a readable reply, the hit rate of the constant speed guess on
+    exactly the same turns, and the difference with a 95% bootstrap CI that resamples whole
+    episodes. A high hit rate means nothing by itself: a policy can hold its speed and make
+    the world easy to predict. A positive difference isn't proof of skill either, since a
+    policy can also make the guess fail (run D). Read it next to the score.
+    """
+    cfg = sim_cfg or SimConfig()
+    n = np.zeros(len(results))
+    hit = np.zeros(len(results))
+    naive = np.zeros(len(results))
+    confs, hits = [], []
+    for i, r in enumerate(results):
+        for t in r.turn_records:
+            if not t.output.format_ok or t.output.prediction is None:
+                continue
+            n[i] += 1
+            hit[i] += bool(t.hit)
+            naive[i] += naive_hit(t, cfg)
+            confs.append(t.output.prediction.confidence)
+            hits.append(1.0 if t.hit else 0.0)
+    total = n.sum()
+    out: dict = {"scored_turns": int(total)}
+    if total == 0:
+        return {
+            **out,
+            "hit_rate": None,
+            "constant_speed_hit_rate": None,
+            "difference": None,
+            "difference_ci95": None,
+            "ece_10_bins": None,
+        }
+    idx = np.random.default_rng(seed).integers(0, len(results), size=(n_boot, len(results)))
+    den = n[idx].sum(axis=1)
+    ok = den > 0
+    draws = (hit - naive)[idx].sum(axis=1)[ok] / den[ok]
+    return {
+        **out,
+        "hit_rate": float(hit.sum() / total),
+        "constant_speed_hit_rate": float(naive.sum() / total),
+        "difference": float((hit.sum() - naive.sum()) / total),
+        "difference_ci95": [float(np.percentile(draws, 2.5)), float(np.percentile(draws, 97.5))],
+        "ece_10_bins": calibration_bins(confs, hits)[0],
+    }
+
+
 def summarise(
     results: list[EpisodeResult],
     reward_cfg: RewardConfig | None = None,
     sim_cfg: SimConfig | None = None,
+    score_version: str = "v1",
 ) -> dict:
+    """Summary of one policy on one tier.
+
+    v1 puts the benchmark score and the prediction diagnostic first. Everything after them,
+    including ``reward`` (the training reward, experimental), is the v0 summary unchanged,
+    and ``score_version="v0"`` returns only that.
+    """
+    if score_version not in SCORE_VERSIONS:
+        raise ValueError(f"score_version must be one of {SCORE_VERSIONS}")
     sim_cfg = sim_cfg or SimConfig()
+    head: dict = {}
+    if score_version == "v1":
+        scores = [benchmark_score(r) for r in results]
+        head = {
+            "benchmark_score": {"mean": float(np.mean(scores)), "ci95": bootstrap_ci(scores)},
+            "prediction_diagnostic": prediction_diagnostic(results, sim_cfg),
+        }
     rewards = [compute_reward(r, reward_cfg) for r in results]
     success = [1.0 if r.success else 0.0 for r in results]
     outcomes: dict[str, int] = {}
@@ -99,12 +175,11 @@ def summarise(
             a, v = naive_prediction_errors(t)
             naive_alt.append(abs(a))
             naive_vz.append(abs(v))
-            naive_hits.append(
-                1.0 if abs(a) <= sim_cfg.pred_tol_alt and abs(v) <= sim_cfg.pred_tol_vz else 0.0
-            )
+            naive_hits.append(1.0 if naive_hit(t, sim_cfg) else 0.0)
     ece, bins = calibration_bins(confs, hits)
     touch = [r.touchdown.impact_speed for r in results if r.touchdown is not None]
     return {
+        **head,
         "n_episodes": len(results),
         "success_rate": float(np.mean(success)),
         "success_rate_ci95": bootstrap_ci(success),

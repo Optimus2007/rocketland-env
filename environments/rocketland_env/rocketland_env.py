@@ -4,6 +4,10 @@ Each dataset row is one seeded episode (tier + seed). Every model reply is parse
 action, the simulator advances one second, and the model gets the next observation. The
 episode ends on touchdown, out of bounds or the tier's turn limit. The physics, parser,
 prompt and reward all come from the ``rocketland`` package, the same code the baselines use.
+
+Two numbers come back per episode. ``benchmark_score`` is the one to report: landing and fuel
+only. ``reward`` is the training reward (experimental), the weighted sum of landing, fuel,
+prediction and calibration that RL trainers optimise.
 """
 
 from __future__ import annotations
@@ -16,7 +20,9 @@ from datasets import Dataset
 from rocketland.config import EVAL_SEEDS, TIERS, TRAIN_SEEDS, PromptConfig, RewardConfig, SimConfig
 from rocketland.episode import EpisodeStepper
 from rocketland.reward import compute_reward
+from rocketland.score import benchmark_score
 from rocketland.sim import Outcome
+from rocketland.stats import prediction_diagnostic
 from rocketland.text_interface import TextInterface
 
 _EPISODE = "rocketland_episode"
@@ -118,8 +124,16 @@ class RocketLandEnv(vf.MultiTurnEnv):
             # the rollout stopped early (token limit, error): treat it as a timeout
             stepper.sim.done = True
             stepper.sim.outcome = Outcome.TIMEOUT
-        r = compute_reward(stepper.result(), self.reward_cfg)
-        state[_REWARD] = {**r.to_dict(), "outcome": stepper.sim.outcome.value}
+        result = stepper.result()
+        r = compute_reward(result, self.reward_cfg)
+        d = prediction_diagnostic([result], self.sim_cfg, n_boot=1)
+        state[_REWARD] = {
+            **r.to_dict(),
+            "benchmark_score": benchmark_score(result),
+            "prediction_hit_rate": d["hit_rate"] or 0.0,
+            "constant_speed_hit_rate": d["constant_speed_hit_rate"] or 0.0,
+            "outcome": result.outcome.value,
+        }
 
 
 def _component(name: str):
@@ -154,6 +168,7 @@ def load_environment(
     num_eval_episodes: int = 200,
     max_history_turns: int = 6,
     action_mode: str = "tilt",
+    prompt_version: str = "v1",
     **kwargs: Any,
 ) -> vf.Environment:
     """RocketLand: land a 2D rocket while predicting your own next state.
@@ -165,6 +180,7 @@ def load_environment(
         max_history_turns: recent turns kept in full, older ones squashed to one line.
         action_mode: "tilt" (the model picks a target tilt and an autopilot steers) or
             "gimbal" (the model sets the engine gimbal directly, much harder).
+        prompt_version: "v1", or "v0" for the prompt used before v1.0.
     """
     if tier not in TIERS:
         raise ValueError(f"tier must be one of {list(TIERS)}")
@@ -172,7 +188,11 @@ def load_environment(
         raise ValueError(f"num_eval_episodes must be between 1 and {len(EVAL_SEEDS)}")
     sim_cfg = SimConfig()
     reward_cfg = RewardConfig()
-    prompt_cfg = PromptConfig(max_history_turns=max_history_turns, action_mode=action_mode)
+    prompt_cfg = PromptConfig(
+        max_history_turns=max_history_turns,
+        action_mode=action_mode,
+        prompt_version=prompt_version,
+    )
     tier_cfg = TIERS[tier]
 
     dataset = _rows(tier, list(TRAIN_SEEDS)[:num_train_episodes], sim_cfg, prompt_cfg)
@@ -192,7 +212,10 @@ def load_environment(
             reward_cfg.w_calibration,
         ],
     )
+    rubric.add_metric(_component("benchmark_score"))  # the headline number
     rubric.add_metric(success)
+    rubric.add_metric(_component("prediction_hit_rate"))
+    rubric.add_metric(_component("constant_speed_hit_rate"))
     rubric.add_metric(_component("format_error_rate"))
     rubric.add_metric(_component("n_clamps"))
     rubric.add_metric(_component("powered_turns"))

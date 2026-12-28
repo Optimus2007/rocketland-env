@@ -1,4 +1,8 @@
-"""Episode reward (SPEC 5.4), in [0, 1].
+"""Training reward (experimental), in [0, 1]. Not the benchmark score.
+
+Two training runs gamed the prediction part of this reward without learning to land (runs
+A and D in RESULTS.md), so it is a signal to train on and study, not a number to rank
+models by. The official number is ``rocketland.score.benchmark_score``.
 
     landing      0.70  1 on success, 0.3 * exp(-impact / 10) on a crash, 0 otherwise
     fuel         0.10  fraction of the starting fuel left, only on success
@@ -67,6 +71,7 @@ def turn_calibration_score(rec: TurnRecord) -> float:
 def compute_reward(
     result: EpisodeResult, cfg: RewardConfig | None = None, sim_cfg: SimConfig | None = None
 ) -> RewardBreakdown:
+    """Training reward (experimental). The default config is the v0 reward."""
     cfg = cfg or RewardConfig()
     del sim_cfg  # reserved, the tolerances already live in the turn records
     records = result.turn_records
@@ -97,3 +102,7 @@ def compute_reward(
         turns=result.turns,
         powered_turns=len(powered),
     )
+
+
+# The clearer name. ``compute_reward`` stays because the training code and old scripts use it.
+training_reward = compute_reward

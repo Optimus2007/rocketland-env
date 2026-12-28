@@ -70,6 +70,7 @@ def probe(model: str, tag: str, max_tokens: int = 1500, extra_body: str = "") ->
                 "--api-key-env", "LOCAL_KEY", "--model", model, "--n", "20",
                 "--concurrency", "20", "--max-tokens", str(max_tokens), "--scoring", sc,
                 "--run-name", f"darkroom_{tag}_{sc}",
+                "--prompt-version", "v0", "--score-version", "v0",  # the probe predates v1.0
             ]  # fmt: skip
             if extra_body:
                 cmd += ["--extra-body", extra_body]

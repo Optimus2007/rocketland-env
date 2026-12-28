@@ -102,3 +102,22 @@ def test_fake_pd_rollout_lands_and_reward_matches(env):
 def test_broken_replies_count_as_format_errors(env):
     st = _rollout(env, env.eval_dataset[1], broken_every=4)
     assert st["metrics"]["format_error_rate"] > 0.0
+
+
+def test_benchmark_score_is_reported_next_to_the_training_reward(env):
+    from rocketland.score import benchmark_score
+
+    row = env.eval_dataset[0]
+    m = _rollout(env, row)["metrics"]
+    direct = run_episode(PDController(), EASY, row["info"]["seed"])
+    assert m["benchmark_score"] == pytest.approx(benchmark_score(direct))
+    assert m["prediction_hit_rate"] == 1.0 > m["constant_speed_hit_rate"]
+
+
+def test_prompt_version_reaches_the_model():
+    def system(**kw):
+        env = rocketland_env.load_environment(num_train_episodes=1, num_eval_episodes=1, **kw)
+        return env.system_prompt
+
+    assert '"throttle": 0.8' in system(prompt_version="v0")
+    assert '"throttle": 0.8' not in system()
